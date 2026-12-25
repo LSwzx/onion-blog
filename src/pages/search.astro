@@ -1,0 +1,101 @@
+---
+import ContentHero from "../components/ContentHero.astro";
+import Icon from "../components/Icon.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { withBase } from "../lib/paths";
+import { getSearchFilters } from "../modules";
+import "../styles/search.css";
+
+const filters = getSearchFilters();
+---
+
+<BaseLayout
+  title="搜索"
+  description="搜索 Onion Blog 的文章、项目、友链与导航，一个静态索引覆盖全部公开内容。"
+>
+  <div
+    class="container search-page"
+    data-search-root
+    data-search-index-url={withBase("search-index.json")}
+  >
+    <ContentHero
+      eyebrow="SEARCH / 全站搜索"
+      title="找点什么？"
+      description="一份统一的索引，覆盖文章、项目、友链和导航。输入即搜索，不离开当前页面，也不向第三方发送查询。"
+      meta="静态索引 · 本地计算 · 结果实时更新"
+    />
+
+    <section class="search-panel" aria-label="全站搜索">
+      <form class="search-form" role="search" action={withBase("search/")} method="get">
+        <label class="sr-only" for="search-input">搜索关键词</label>
+        <div class="search-field">
+          <span class="search-field__icon" aria-hidden="true">
+            <Icon name="search" size={21} />
+          </span>
+          <input
+            id="search-input"
+            data-search-input
+            name="q"
+            type="search"
+            placeholder="搜索文章、项目、友链或导航…"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            maxlength="80"
+          />
+          <button class="search-clear" type="button" data-search-clear hidden>清除</button>
+        </div>
+      </form>
+
+      <div class="search-controls">
+        <div class="search-filters" role="group" aria-label="按内容类型筛选">
+          <button
+            class="filter-chip is-active"
+            type="button"
+            data-search-type="all"
+            aria-pressed="true"
+          >
+            全部
+          </button>
+          {
+            filters.map((filter) => (
+              <button
+                class="filter-chip"
+                type="button"
+                data-search-type={filter.type}
+                aria-pressed="false"
+              >
+                {filter.label}
+              </button>
+            ))
+          }
+        </div>
+
+        <p class="search-shortcut-hint" aria-label="快捷键：Ctrl 或 Command 加 K 从任意页面打开搜索">
+          <kbd>Ctrl</kbd><span>/</span><kbd>⌘</kbd><span>+</span><kbd>K</kbd>
+          <span>从任意页面打开搜索</span>
+        </p>
+      </div>
+
+      <p class="search-summary" role="status" aria-live="polite" data-search-summary>
+        输入关键词开始搜索，结果会实时更新。
+      </p>
+
+      <ol class="search-results" data-search-results aria-label="搜索结果" hidden></ol>
+
+      <div class="search-state" data-search-empty hidden>
+        <span class="search-state__signal" aria-hidden="true"></span>
+        <h2>没有找到相关内容</h2>
+        <p>换一个关键词，确认错别字，或者放宽内容类型筛选后再试。</p>
+      </div>
+
+      <noscript>
+        <p class="search-noscript">搜索需要启用 JavaScript。你仍然可以直接浏览文章、项目、友链与导航页面。</p>
+      </noscript>
+    </section>
+  </div>
+</BaseLayout>
+
+<script>
+  import "../scripts/search";
+</script>

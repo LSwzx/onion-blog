@@ -2,8 +2,8 @@
 import BrandMark from "./BrandMark.astro";
 import Icon from "./Icon.astro";
 import { footer, profile, site, social, theme } from "../lib/config";
-import { primaryNavigation } from "../lib/navigation";
 import { withBase } from "../lib/paths";
+import { getNavigation } from "../modules";
 import { themeLabel } from "../scripts/theme-core";
 
 const currentYear = Math.max(site.startYear, new Date().getFullYear());
@@ -11,6 +11,7 @@ const yearRange =
   currentYear > site.startYear ? `${site.startYear}–${currentYear}` : String(site.startYear);
 const initialTheme = theme.defaultMode === "system" ? "system" : theme.defaultMode;
 const initialEffects = theme.decorativeEffects ? "on" : "off";
+const footerNavigation = getNavigation("footer");
 ---
 
 <footer class="site-footer">
@@ -35,7 +36,7 @@ const initialEffects = theme.decorativeEffects ? "on" : "off";
         <h2 class="footer-column__title">目录</h2>
         <ul class="footer-links">
           {
-            primaryNavigation.map((item) => (
+            footerNavigation.map((item) => (
               <li>
                 <a class="footer-link" href={withBase(item.href)}>
                   {item.label}

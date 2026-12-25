@@ -1,0 +1,254 @@
+---
+import ContentHero from "../../../components/ContentHero.astro";
+import Icon from "../../../components/Icon.astro";
+import LogoAvatar from "../../../components/LogoAvatar.astro";
+import BaseLayout from "../../../layouts/BaseLayout.astro";
+import { getFriendsView } from "../data";
+
+const view = getFriendsView();
+const total = view.groups.reduce((count, group) => count + group.items.length, 0);
+---
+
+<BaseLayout
+  title="友链"
+  description="Onion Blog 的友情链接：按分组与顺序排列的 Logo 墙。"
+>
+  <div class="container">
+    <ContentHero
+      eyebrow="FRIENDS / 友链"
+      title="一些值得常去的地方。"
+      description="按分组整理的友情链接。当前是用于验证 Logo、分组、排序与失败占位的示例数据，等待替换为真实友链。"
+      meta={`${view.groups.length} 个分组 · ${total} 个友链${view.demo ? " · 示例数据" : ""}`}
+    />
+
+    {view.demo && (
+      <p class="demo-note" role="note">
+        <span class="demo-note__label">DEMO DATA</span>
+        以下名称、简介、链接与 Logo 均为示例，不代表真实友情链接。替换 `content/friends.json` 后即可使用。
+      </p>
+    )}
+
+    {
+      view.groups.length === 0 ? (
+        <div class="friends-empty">
+          <span class="status-dot" aria-hidden="true"></span>
+          <p>还没有友链。编辑 content/friends.json 后重新构建即可。</p>
+        </div>
+      ) : (
+        view.groups.map((group, groupIndex) => (
+          <section class="friend-group" aria-labelledby={`friend-group-${group.id}`}>
+            <header class="friend-group__header">
+              <div class="friend-group__title">
+                <span class="friend-group__index" aria-hidden="true">
+                  GROUP {String(groupIndex + 1).padStart(2, "0")}
+                </span>
+                <h2 id={`friend-group-${group.id}`}>{group.name}</h2>
+              </div>
+              <span class="friend-group__count">{group.items.length} 个链接</span>
+            </header>
+            {group.description && <p class="friend-group__description">{group.description}</p>}
+
+            <ul class="friend-grid">
+              {group.items.map((item) => {
+                const image = item.logo || item.favicon;
+                const host = new URL(item.url).hostname.replace(/^www\./, "");
+                return (
+                  <li>
+                    <a
+                      class="friend-card"
+                      id={`friend-${item.id}`}
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <LogoAvatar
+                        src={image}
+                        fallback={item.name}
+                        alt={`${item.name} 的 Logo`}
+                      />
+                      <span class="friend-card__body">
+                        <span class="friend-card__name">{item.name}</span>
+                        <span class="friend-card__host">{host}</span>
+                        <span class="friend-card__description">{item.description}</span>
+                      </span>
+                      <span class="friend-card__arrow" aria-hidden="true">
+                        <Icon name="arrow-up-right" size={15} />
+                      </span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))
+      )
+    }
+  </div>
+</BaseLayout>
+
+<style>
+  .demo-note {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.6rem;
+    max-width: 48rem;
+    margin-top: 1.4rem;
+    padding: 0.8rem 0.95rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 0.8rem;
+    line-height: 1.75;
+  }
+
+  .demo-note__label {
+    color: var(--accent-strong);
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+  }
+
+  .friend-group {
+    margin-top: clamp(2.4rem, 5vw, 3.6rem);
+  }
+
+  .friend-group + .friend-group {
+    padding-top: clamp(2.2rem, 5vw, 3.3rem);
+    border-top: 1px solid var(--border);
+  }
+
+  .friend-group__header {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .friend-group__title {
+    display: grid;
+    gap: 0.4rem;
+  }
+
+  .friend-group__index {
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+  }
+
+  .friend-group__title h2 {
+    font-family: var(--font-display);
+    font-size: clamp(1.45rem, 2.4vw, 1.9rem);
+    font-weight: 650;
+    letter-spacing: -0.03em;
+    line-height: 1.25;
+  }
+
+  .friend-group__count {
+    color: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    white-space: nowrap;
+  }
+
+  .friend-group__description {
+    max-width: 42rem;
+    margin-top: 0.55rem;
+    color: var(--muted);
+    font-size: 0.9rem;
+    line-height: 1.8;
+  }
+
+  .friend-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+    gap: 0.8rem;
+    margin-top: 1.25rem;
+  }
+
+  .friend-grid > li {
+    display: flex;
+    min-width: 0;
+  }
+
+  .friend-card {
+    position: relative;
+    display: flex;
+    width: 100%;
+    align-items: flex-start;
+    gap: 0.9rem;
+    padding: 1rem 2.6rem 1rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    transition:
+      transform 200ms var(--ease-out),
+      border-color 200ms ease,
+      box-shadow 200ms ease;
+  }
+
+  .friend-card:hover {
+    border-color: var(--accent-line);
+    box-shadow: var(--shadow);
+    transform: translateY(-2px);
+  }
+
+  .friend-card__body {
+    display: grid;
+    min-width: 0;
+    gap: 0.18rem;
+  }
+
+  .friend-card__name {
+    color: var(--text);
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 640;
+    letter-spacing: -0.015em;
+    line-height: 1.45;
+  }
+
+  .friend-card__host {
+    overflow: hidden;
+    color: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    line-height: 1.55;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .friend-card__description {
+    margin-top: 0.3rem;
+    color: var(--muted);
+    font-size: 0.8rem;
+    line-height: 1.7;
+  }
+
+  .friend-card__arrow {
+    position: absolute;
+    top: 1rem;
+    right: 0.95rem;
+    color: var(--subtle);
+    transition:
+      color 160ms ease,
+      transform 180ms var(--ease-out);
+  }
+
+  .friend-card:hover .friend-card__arrow {
+    color: var(--accent);
+    transform: translate(2px, -2px);
+  }
+
+  .friends-empty {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 2.2rem;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+</style>

@@ -1,0 +1,61 @@
+---
+interface Props {
+  eyebrow: string;
+  title: string;
+  titleAccent?: string;
+  description: string;
+  meta?: string;
+}
+
+const { eyebrow, title, titleAccent, description, meta } = Astro.props;
+---
+
+<header class="content-hero">
+  <p class="eyebrow">
+    <span class="eyebrow__mark" aria-hidden="true"></span>
+    {eyebrow}
+  </p>
+  <h1 class="content-hero__title">
+    {title}
+    {titleAccent && <span class="content-hero__accent">{titleAccent}</span>}
+  </h1>
+  <p class="content-hero__lead">{description}</p>
+  {meta && <p class="content-hero__meta">{meta}</p>}
+</header>
+
+<style>
+  .content-hero {
+    max-width: 52rem;
+  }
+
+  .content-hero__title {
+    margin-top: 1.05rem;
+    font-family: var(--font-display);
+    font-size: clamp(2.3rem, 5.2vw, 4.35rem);
+    font-weight: 680;
+    letter-spacing: -0.045em;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+
+  .content-hero__accent {
+    display: block;
+    color: var(--accent);
+  }
+
+  .content-hero__lead {
+    max-width: 40rem;
+    margin-top: 1.2rem;
+    color: var(--muted);
+    font-size: clamp(0.98rem, 1.2vw, 1.06rem);
+    line-height: 1.9;
+  }
+
+  .content-hero__meta {
+    margin-top: 1rem;
+    color: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 0.69rem;
+    line-height: 1.6;
+  }
+</style>

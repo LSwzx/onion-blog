@@ -1,0 +1,13 @@
+{
+  "id": "sample-project",
+  "name": "示例项目 · 待替换",
+  "description": "用于验证项目卡片、技术栈标签和无详情页分支的示例条目，不代表真实项目经历。",
+  "cover": "/images/projects/sample-project.svg",
+  "techStack": ["示例条目", "待替换"],
+  "github": "",
+  "demo": "",
+  "featured": false,
+  "hasDetailPage": false,
+  "sortOrder": 10,
+  "sample": true
+}

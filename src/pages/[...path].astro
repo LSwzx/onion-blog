@@ -1,0 +1,56 @@
+---
+import { getRegisteredRoutes, getRouteLoader } from "../modules";
+
+export async function getStaticPaths() {
+  const routes = getRegisteredRoutes();
+  const staticRoutes: Array<{
+    params: { path: string };
+    props: {
+      moduleId: string;
+      routeId: string;
+      viewProps: Record<string, string>;
+    };
+  }> = [];
+  const seen = new Set<string>();
+
+  for (const route of routes) {
+    for (const item of await route.getStaticRoutes()) {
+      const path = item.path.replace(/^\/+|\/+$/g, "");
+
+      if (!path) {
+        throw new Error(`模块路由不能为空：${route.moduleId}/${route.routeId}`);
+      }
+      if (seen.has(path)) {
+        throw new Error(`模块路由冲突："${path}" 被多个模块或路由声明`);
+      }
+      seen.add(path);
+
+      staticRoutes.push({
+        params: { path },
+        props: {
+          moduleId: route.moduleId,
+          routeId: route.routeId,
+          viewProps: item.props ?? {},
+        },
+      });
+    }
+  }
+
+  return staticRoutes;
+}
+
+const { moduleId, routeId, viewProps } = Astro.props as {
+  moduleId: string;
+  routeId: string;
+  viewProps?: Record<string, string>;
+};
+const load = getRouteLoader(moduleId, routeId);
+
+if (!load) {
+  throw new Error(`无法加载模块路由：${moduleId}/${routeId}`);
+}
+
+const { default: View } = await load();
+---
+
+<View {...(viewProps ?? {})} />

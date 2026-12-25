@@ -1,0 +1,59 @@
+{
+  "demo": true,
+  "groups": [
+    {
+      "id": "sample-design",
+      "name": "示例分组 · 设计",
+      "description": "示例分组，用于验证排序和卡片布局；等待替换为真实友链。",
+      "order": 20
+    },
+    {
+      "id": "sample-engineering",
+      "name": "示例分组 · 工程",
+      "description": "示例分组，用于验证排序和卡片布局；等待替换为真实友链。",
+      "order": 10
+    }
+  ],
+  "items": [
+    {
+      "id": "example-astro",
+      "name": "示例友链 · Astro",
+      "url": "https://example.com/astro",
+      "description": "示例条目：使用自定义 Logo，等待替换为真实友链。",
+      "logo": "/images/friends/logo-a.svg",
+      "favicon": "",
+      "group": "sample-engineering",
+      "order": 10
+    },
+    {
+      "id": "example-markdown",
+      "name": "示例友链 · Markdown",
+      "url": "https://example.com/markdown",
+      "description": "示例条目：优先显示自定义 Logo；等待替换。",
+      "logo": "/images/friends/logo-b.svg",
+      "favicon": "",
+      "group": "sample-engineering",
+      "order": 20
+    },
+    {
+      "id": "example-design",
+      "name": "示例友链 · Design",
+      "url": "https://example.com/design",
+      "description": "示例条目：仅提供 Favicon 的显示方式；等待替换。",
+      "logo": "",
+      "favicon": "/images/friends/favicon-c.svg",
+      "group": "sample-design",
+      "order": 10
+    },
+    {
+      "id": "example-fallback",
+      "name": "示例友链 · Fallback",
+      "url": "https://example.com/fallback",
+      "description": "示例条目：没有 Logo 与 Favicon 时显示首字母占位；等待替换。",
+      "logo": "",
+      "favicon": "",
+      "group": "sample-design",
+      "order": 20
+    }
+  ]
+}

@@ -1,0 +1,599 @@
+---
+import Icon from "../../../components/Icon.astro";
+import BaseLayout from "../../../layouts/BaseLayout.astro";
+import { getEntry, render } from "astro:content";
+import { withBase } from "../../../lib/paths";
+import { estimateReadingMinutes, formatChineseDate } from "../../../lib/text";
+import { getAdjacentPosts } from "../data";
+
+const { slug } = Astro.props as { slug: string };
+const entry = await getEntry("posts", slug);
+
+if (!entry || entry.data.status !== "published") {
+  throw new Error(`文章未找到或尚未发布：${slug}`);
+}
+
+const { Content, headings } = await render(entry);
+const adjacent = await getAdjacentPosts(entry.id);
+const readingMinutes = estimateReadingMinutes(entry.body ?? "");
+const title = entry.data.seoTitle ?? entry.data.title;
+const description = entry.data.seoDescription ?? entry.data.description;
+
+interface TocChild {
+  slug: string;
+  text: string;
+}
+
+interface TocBranch extends TocChild {
+  children: TocChild[];
+}
+
+const toc: TocBranch[] = [];
+for (const heading of headings) {
+  if (heading.depth === 2) {
+    toc.push({ slug: heading.slug, text: heading.text, children: [] });
+  } else if (heading.depth === 3 && toc.length > 0) {
+    toc[toc.length - 1]?.children.push({ slug: heading.slug, text: heading.text });
+  }
+}
+---
+
+<BaseLayout title={title} description={description}>
+  <article class="post" data-article>
+    <div class="reading-progress" aria-hidden="true">
+      <span data-reading-progress></span>
+    </div>
+
+    <div class="container post__shell">
+      <header class="post__header">
+        <a class="post__back" href={withBase("/posts/")}>
+          <Icon name="arrow-left" size={16} />
+          全部文章
+        </a>
+
+        <div class="post__meta">
+          <time datetime={entry.data.date}>{formatChineseDate(entry.data.date)}</time>
+          <span aria-hidden="true">/</span>
+          <a href={withBase(`posts/?category=${encodeURIComponent(entry.data.category)}`)}>
+            {entry.data.category}
+          </a>
+          {entry.data.sample && <span class="sample-badge">示例文章</span>}
+        </div>
+
+        <h1 class="post__title">{entry.data.title}</h1>
+        <p class="post__description">{entry.data.description}</p>
+
+        <div class="post__tags" aria-label="文章标签">
+          {
+            entry.data.tags.map((tag) => (
+              <a class="tag" href={withBase(`posts/?tag=${encodeURIComponent(tag)}`)}>
+                {tag}
+              </a>
+            ))
+          }
+          <span class="post__reading">约 {readingMinutes} 分钟阅读</span>
+        </div>
+      </header>
+
+      {
+        entry.data.cover && (
+          <figure class="post__cover">
+            <img
+              src={withBase(entry.data.cover)}
+              alt={`${entry.data.title} 封面`}
+              width="1200"
+              height="675"
+              decoding="async"
+            />
+          </figure>
+        )
+      }
+
+      {
+        entry.data.sample && (
+          <p class="post__sample-note" role="note">
+            <strong>示例文章</strong>
+            这篇内容用于验证文章模块的显示与交互，不代表你的个人经历；真实内容准备好后可以替换或移除它。
+          </p>
+        )
+      }
+
+      <div class="post__grid">
+        <aside class="toc" aria-label="文章目录">
+          <p class="toc__label">ON THIS PAGE / 本文目录</p>
+          {
+            toc.length > 0 ? (
+              <ol class="toc__list">
+                {toc.map((branch) => (
+                  <li>
+                    <a class="toc__link toc__link--h2" href={`#${branch.slug}`} data-toc-link>
+                      {branch.text}
+                    </a>
+                    {branch.children.length > 0 && (
+                      <ol class="toc__children">
+                        {branch.children.map((child) => (
+                          <li>
+                            <a class="toc__link toc__link--h3" href={`#${child.slug}`} data-toc-link>
+                              {child.text}
+                            </a>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p class="toc__empty">这篇文章没有分级目录。</p>
+            )
+          }
+        </aside>
+
+        <div class="prose post__content" data-post-content>
+          <Content />
+        </div>
+      </div>
+
+      <footer class="post__footer">
+        <nav class="post__pager" aria-label="上一篇与下一篇">
+          {
+            adjacent.newer ? (
+              <a class="post-pager post-pager--prev" href={withBase(`posts/${adjacent.newer.id}/`)}>
+                <span class="post-pager__label">
+                  <Icon name="arrow-left" size={15} />
+                  上一篇
+                </span>
+                <span class="post-pager__title">{adjacent.newer.data.title}</span>
+              </a>
+            ) : (
+              <span class="post-pager post-pager--empty">
+                <span class="post-pager__label">已经是第一篇</span>
+              </span>
+            )
+          }
+          {
+            adjacent.older ? (
+              <a class="post-pager post-pager--next" href={withBase(`posts/${adjacent.older.id}/`)}>
+                <span class="post-pager__label">
+                  下一篇
+                  <Icon name="arrow-right" size={15} />
+                </span>
+                <span class="post-pager__title">{adjacent.older.data.title}</span>
+              </a>
+            ) : (
+              <span class="post-pager post-pager--empty post-pager--next">
+                <span class="post-pager__label">已经是最新一篇</span>
+              </span>
+            )
+          }
+        </nav>
+
+        <a class="button button--ghost post__all-link" href={withBase("/posts/")}>
+          返回文章列表
+          <Icon name="arrow-right" size={17} />
+        </a>
+      </footer>
+    </div>
+
+    <dialog class="lightbox" data-lightbox aria-label="图片放大预览">
+      <div class="lightbox__inner">
+        <div class="lightbox__bar">
+          <span class="lightbox__label">IMAGE / 图片预览</span>
+          <button class="lightbox__close" type="button" data-lightbox-close aria-label="关闭图片预览">
+            关闭
+            <span aria-hidden="true">Esc</span>
+          </button>
+        </div>
+        <img class="lightbox__image" data-lightbox-image alt="" />
+        <p class="lightbox__caption" data-lightbox-caption></p>
+      </div>
+    </dialog>
+  </article>
+</BaseLayout>
+
+<script>
+  import "../../../scripts/article-enhancements";
+</script>
+
+<style>
+  .post {
+    position: relative;
+  }
+
+  .reading-progress {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 70;
+    height: 2px;
+    pointer-events: none;
+    background: transparent;
+  }
+
+  .reading-progress span {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent-strong));
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+  }
+
+  .post__shell {
+    max-width: 70rem;
+  }
+
+  .post__header {
+    max-width: 52rem;
+  }
+
+  .post__back {
+    display: inline-flex;
+    min-height: 2.5rem;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 1.25rem;
+    color: var(--muted);
+    font-size: 0.82rem;
+    transition: color 150ms ease;
+  }
+
+  .post__back:hover {
+    color: var(--accent-strong);
+  }
+
+  .post__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 0.67rem;
+    line-height: 1.5;
+  }
+
+  .post__meta a {
+    color: var(--muted);
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 0.2em;
+  }
+
+  .post__meta a:hover {
+    color: var(--accent-strong);
+  }
+
+  .post__title {
+    margin-top: 0.8rem;
+    font-family: var(--font-display);
+    font-size: clamp(2.15rem, 5vw, 4.2rem);
+    font-weight: 680;
+    letter-spacing: -0.05em;
+    line-height: 1.12;
+    text-wrap: balance;
+  }
+
+  .post__description {
+    max-width: 44rem;
+    margin-top: 1.1rem;
+    color: var(--muted);
+    font-size: clamp(1rem, 1.25vw, 1.09rem);
+    line-height: 1.9;
+  }
+
+  .post__tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.42rem;
+    margin-top: 1.25rem;
+  }
+
+  .post__reading {
+    margin-left: 0.35rem;
+    color: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    white-space: nowrap;
+  }
+
+  .post__cover {
+    margin-top: clamp(1.9rem, 4vw, 2.8rem);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface-2);
+    aspect-ratio: 16 / 9;
+  }
+
+  .post__cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .post__sample-note {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.55rem;
+    max-width: 52rem;
+    margin-top: 1.25rem;
+    padding: 0.8rem 0.95rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 0.8rem;
+    line-height: 1.7;
+  }
+
+  .post__sample-note strong {
+    color: var(--accent-strong);
+    font-weight: 650;
+  }
+
+  .post__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 13.5rem;
+    grid-template-rows: auto 1fr;
+    gap: 0 clamp(2rem, 5vw, 4rem);
+    margin-top: clamp(2.2rem, 5vw, 3.8rem);
+  }
+
+  .post__content {
+    grid-row: 1 / span 2;
+    grid-column: 1;
+    min-width: 0;
+    max-width: 50rem;
+  }
+
+  .toc {
+    position: sticky;
+    top: 6rem;
+    grid-row: 1;
+    grid-column: 2;
+    max-height: calc(100vh - 8rem);
+    overflow-y: auto;
+    padding-left: 1rem;
+    border-left: 1px solid var(--border);
+  }
+
+  .toc__label {
+    color: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+    line-height: 1.6;
+  }
+
+  .toc__list {
+    display: grid;
+    gap: 0.42rem;
+    margin-top: 0.65rem;
+  }
+
+  .toc__children {
+    display: grid;
+    gap: 0.32rem;
+    margin-top: 0.38rem;
+    padding-left: 0.7rem;
+    border-left: 1px solid var(--border);
+  }
+
+  .toc__link {
+    display: block;
+    padding: 0.12rem 0;
+    color: var(--muted);
+    font-size: 0.76rem;
+    line-height: 1.65;
+    transition:
+      color 150ms ease,
+      transform 150ms var(--ease-out);
+  }
+
+  .toc__link--h3 {
+    color: var(--subtle);
+    font-size: 0.72rem;
+  }
+
+  .toc__link:hover {
+    color: var(--text);
+  }
+
+  .toc__link.is-active {
+    color: var(--accent-strong);
+    transform: translateX(2px);
+  }
+
+  .toc__empty {
+    margin-top: 0.65rem;
+    color: var(--subtle);
+    font-size: 0.73rem;
+  }
+
+  .post__footer {
+    margin-top: clamp(3rem, 7vw, 5rem);
+    padding-top: 1.8rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .post__pager {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.8rem;
+  }
+
+  .post-pager {
+    display: grid;
+    align-content: start;
+    gap: 0.4rem;
+    min-height: 6rem;
+    padding: 0.95rem 1.05rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    transition:
+      border-color 180ms ease,
+      transform 180ms var(--ease-out);
+  }
+
+  a.post-pager:hover {
+    border-color: var(--accent-line);
+    transform: translateY(-2px);
+  }
+
+  .post-pager--next {
+    text-align: right;
+    justify-items: end;
+  }
+
+  .post-pager__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    line-height: 1.4;
+  }
+
+  .post-pager__title {
+    color: var(--text);
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+    font-weight: 600;
+    line-height: 1.5;
+    text-wrap: balance;
+  }
+
+  .post-pager--empty {
+    opacity: 0.55;
+  }
+
+  .post__all-link {
+    margin-top: 1.25rem;
+  }
+
+  .lightbox {
+    width: min(calc(100vw - 2rem), 70rem);
+    max-width: none;
+    max-height: calc(100vh - 2rem);
+    padding: 0;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow);
+  }
+
+  .lightbox::backdrop {
+    background: rgba(1, 8, 5, 0.8);
+    backdrop-filter: blur(5px);
+  }
+
+  .lightbox__inner {
+    display: grid;
+    max-height: calc(100vh - 2rem);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 0.6rem;
+    padding: 0.8rem;
+  }
+
+  .lightbox__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .lightbox__label {
+    color: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    letter-spacing: 0.08em;
+  }
+
+  .lightbox__close {
+    display: inline-flex;
+    min-height: 2.3rem;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.35rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    color: var(--muted);
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+  }
+
+  .lightbox__close span {
+    color: var(--subtle);
+    font-size: 0.6rem;
+  }
+
+  .lightbox__image {
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: calc(100vh - 10rem);
+    margin-inline: auto;
+    border-radius: var(--radius-sm);
+    object-fit: contain;
+  }
+
+  .lightbox__caption {
+    min-height: 1.4em;
+    color: var(--muted);
+    font-size: 0.78rem;
+    line-height: 1.6;
+    text-align: center;
+  }
+
+  @media (max-width: 64rem) {
+    .post__grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.5rem;
+    }
+
+    .post__content {
+      grid-row: auto;
+      grid-column: 1;
+      max-width: 52rem;
+    }
+
+    .toc {
+      position: static;
+      grid-row: auto;
+      grid-column: 1;
+      max-height: 18rem;
+      max-width: 46rem;
+      padding: 0.85rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+    }
+
+    .toc__list {
+      margin-top: 0.45rem;
+    }
+  }
+
+  @media (max-width: 40rem) {
+    .post__pager {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .post-pager--next {
+      text-align: left;
+      justify-items: start;
+    }
+
+    .post__cover {
+      border-radius: var(--radius-md);
+    }
+  }
+</style>

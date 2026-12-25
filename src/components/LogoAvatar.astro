@@ -1,0 +1,79 @@
+---
+import { withBase } from "../lib/paths";
+
+interface Props {
+  src?: string;
+  fallback: string;
+  alt: string;
+  size?: "sm" | "md";
+  class?: string;
+}
+
+const { src = "", fallback, alt, size = "md", class: className } = Astro.props;
+const fallbackText = fallback.trim().slice(0, 1).toUpperCase() || "?";
+---
+
+<span class:list={["logo-frame", `logo-frame--${size}`, className]} data-logo-frame>
+  <span class="logo-frame__fallback" aria-hidden="true">{fallbackText}</span>
+  {
+    src && (
+      <img
+        class="logo-frame__image"
+        src={withBase(src)}
+        alt={alt}
+        loading="lazy"
+        decoding="async"
+        width="64"
+        height="64"
+        data-logo-image
+      />
+    )
+  }
+</span>
+
+<script>
+  import "../scripts/logo-fallback";
+</script>
+
+<style>
+  .logo-frame {
+    position: relative;
+    display: grid;
+    width: 3.5rem;
+    height: 3.5rem;
+    flex: none;
+    overflow: hidden;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+    color: var(--accent-strong);
+    font-family: var(--font-mono);
+    font-size: 1.08rem;
+    font-weight: 700;
+  }
+
+  .logo-frame--sm {
+    width: 2.85rem;
+    height: 2.85rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.92rem;
+  }
+
+  .logo-frame__fallback {
+    user-select: none;
+  }
+
+  .logo-frame__image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--surface);
+    object-fit: cover;
+  }
+
+  .logo-frame__image.is-broken {
+    display: none;
+  }
+</style>

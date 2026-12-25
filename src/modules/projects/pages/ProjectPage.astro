@@ -1,0 +1,247 @@
+---
+import ContentHero from "../../../components/ContentHero.astro";
+import Icon from "../../../components/Icon.astro";
+import BaseLayout from "../../../layouts/BaseLayout.astro";
+import { render } from "astro:content";
+import { withBase } from "../../../lib/paths";
+import { getProjectById, getProjectDetailEntry } from "../data";
+
+const { id } = Astro.props as { id: string };
+const project = await getProjectById(id);
+const detail = await getProjectDetailEntry(id);
+
+if (!project || !project.hasDetailPage || !detail) {
+  throw new Error(`项目详情不可用：${id}`);
+}
+
+const { Content } = await render(detail);
+---
+
+<BaseLayout title={project.name} description={project.description}>
+  <div class="container">
+    <a class="project-detail__back" href={withBase("/projects/")}>
+      <Icon name="arrow-left" size={16} />
+      全部项目
+    </a>
+
+    <div class="project-detail__top">
+      <ContentHero
+        eyebrow={`PROJECT / ${project.id.toUpperCase()}`}
+        title={project.name}
+        description={project.description}
+        meta={project.sample ? "示例占位" : project.featured ? "精选项目" : undefined}
+      />
+
+      {project.cover && (
+        <figure class="project-detail__cover">
+          <img
+            src={withBase(project.cover)}
+            alt={`${project.name} 封面`}
+            width="960"
+            height="600"
+            decoding="async"
+          />
+        </figure>
+      )}
+    </div>
+
+    <div class="project-detail__grid">
+      <article class="prose project-detail__content">
+        <Content />
+      </article>
+
+      <aside class="project-spec" aria-label="项目资料">
+        <p class="project-spec__title">project.spec</p>
+        <dl>
+          {
+            project.techStack.length > 0 && (
+              <div>
+                <dt>技术栈</dt>
+                <dd>
+                  <ul class="project-spec__stack">
+                    {project.techStack.map((tech) => (
+                      <li class="tag">{tech}</li>
+                    ))}
+                  </ul>
+                </dd>
+              </div>
+            )
+          }
+          {
+            project.github && (
+              <div>
+                <dt>源码</dt>
+                <dd>
+                  <a href={project.github} target="_blank" rel="noopener noreferrer">
+                    GitHub
+                    <Icon name="arrow-up-right" size={12} />
+                  </a>
+                </dd>
+              </div>
+            )
+          }
+          {
+            project.demo && (
+              <div>
+                <dt>演示</dt>
+                <dd>
+                  <a href={project.demo} target="_blank" rel="noopener noreferrer">
+                    打开演示
+                    <Icon name="arrow-up-right" size={12} />
+                  </a>
+                </dd>
+              </div>
+            )
+          }
+          <div>
+            <dt>排序</dt>
+            <dd>{project.sortOrder}</dd>
+          </div>
+        </dl>
+        <p class="project-spec__note">资料来自项目 JSON，详情来自独立 Markdown。</p>
+      </aside>
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  .project-detail__back {
+    display: inline-flex;
+    min-height: 2.5rem;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--muted);
+    font-size: 0.82rem;
+    transition: color 150ms ease;
+  }
+
+  .project-detail__back:hover {
+    color: var(--accent-strong);
+  }
+
+  .project-detail__top {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(16rem, 0.95fr);
+    align-items: center;
+    gap: clamp(2rem, 5vw, 4rem);
+    margin-top: 1rem;
+  }
+
+  .project-detail__cover {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface-2);
+    box-shadow: var(--shadow);
+    aspect-ratio: 16 / 10;
+  }
+
+  .project-detail__cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .project-detail__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(13rem, 17rem);
+    align-items: start;
+    gap: clamp(2rem, 5vw, 4rem);
+    margin-top: clamp(2.5rem, 5vw, 4rem);
+    padding-top: clamp(1.6rem, 4vw, 2.4rem);
+    border-top: 1px solid var(--border);
+  }
+
+  .project-detail__content {
+    min-width: 0;
+    max-width: 48rem;
+  }
+
+  .project-spec {
+    position: sticky;
+    top: 6rem;
+    padding: 1rem 1.05rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+
+  .project-spec__title {
+    padding-bottom: 0.7rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.69rem;
+    letter-spacing: 0.04em;
+  }
+
+  .project-spec dl {
+    display: grid;
+  }
+
+  .project-spec dl > div {
+    display: grid;
+    grid-template-columns: 3.4rem minmax(0, 1fr);
+    gap: 0.55rem;
+    align-items: start;
+    padding-block: 0.7rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .project-spec dt {
+    padding-top: 0.1rem;
+    color: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+  }
+
+  .project-spec dd {
+    min-width: 0;
+    color: var(--muted);
+    font-size: 0.78rem;
+    line-height: 1.6;
+  }
+
+  .project-spec dd a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--accent-strong);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    text-decoration: underline;
+    text-decoration-color: var(--accent-line);
+    text-underline-offset: 0.2em;
+  }
+
+  .project-spec__stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+
+  .project-spec__note {
+    margin-top: 0.8rem;
+    color: var(--subtle);
+    font-size: 0.73rem;
+    line-height: 1.7;
+  }
+
+  @media (max-width: 60rem) {
+    .project-detail__top,
+    .project-detail__grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .project-detail__cover {
+      order: 2;
+      max-width: 38rem;
+    }
+
+    .project-spec {
+      position: static;
+      max-width: 28rem;
+    }
+  }
+</style>

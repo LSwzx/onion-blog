@@ -1,0 +1,13 @@
+{
+  "id": "onion-blog",
+  "name": "Onion Blog",
+  "description": "正在搭建中的个人技术博客与开发者作品集：静态优先、模块化，内容与配置都留在 Git 中。",
+  "cover": "/images/projects/onion-blog.svg",
+  "techStack": ["Astro", "TypeScript", "MiniSearch"],
+  "github": "https://github.com/LSwzx/onion-blog",
+  "demo": "",
+  "featured": true,
+  "hasDetailPage": true,
+  "sortOrder": 0,
+  "sample": false
+}

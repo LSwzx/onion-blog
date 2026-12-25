@@ -1,0 +1,411 @@
+---
+import ContentHero from "../../../components/ContentHero.astro";
+import BaseLayout from "../../../layouts/BaseLayout.astro";
+import { withBase } from "../../../lib/paths";
+import { estimateReadingMinutes, formatCompactDate } from "../../../lib/text";
+import { collectPostTaxonomy, getPublishedPosts } from "../data";
+
+const posts = await getPublishedPosts();
+const taxonomy = collectPostTaxonomy(posts);
+const sampleCount = posts.filter((post) => post.data.sample).length;
+const archiveMeta = `${posts.length} 篇文章 · ${taxonomy.categories.length} 个分类 · ${taxonomy.tags.length} 个标签${sampleCount > 0 ? ` · 其中 ${sampleCount} 篇示例` : ""}`;
+---
+
+<BaseLayout
+  title="文章"
+  description="Onion Blog 的文章列表：按分类、标签筛选，阅读技术实践与项目记录。"
+>
+  <div class="container">
+    <ContentHero
+      eyebrow="WRITING / 文章"
+      title="把过程写下来。"
+      titleAccent="把结论留下来。"
+      description="这里收录示例文章，用来验证 Markdown、目录、代码与阅读体验。真实文章会在准备好之后替换它们。"
+      meta={archiveMeta}
+    />
+
+    <section
+      class="archive"
+      aria-label="文章归档"
+      data-article-archive
+      data-total={posts.length}
+    >
+      <div class="archive__filters">
+        <div class="filter-group" role="group" aria-label="按分类筛选">
+          <span class="filter-group__label">分类</span>
+          <div class="filter-chips">
+            <button
+              class="filter-chip is-active"
+              type="button"
+              data-filter="category"
+              data-value=""
+              aria-pressed="true"
+            >
+              全部
+            </button>
+            {
+              taxonomy.categories.map((category) => (
+                <button
+                  class="filter-chip"
+                  type="button"
+                  data-filter="category"
+                  data-value={category.name}
+                  aria-pressed="false"
+                >
+                  {category.name}
+                  <span class="filter-chip__count">{category.count}</span>
+                </button>
+              ))
+            }
+          </div>
+        </div>
+
+        <div class="filter-group" role="group" aria-label="按标签筛选">
+          <span class="filter-group__label">标签</span>
+          <div class="filter-chips">
+            <button
+              class="filter-chip is-active"
+              type="button"
+              data-filter="tag"
+              data-value=""
+              aria-pressed="true"
+            >
+              全部
+            </button>
+            {
+              taxonomy.tags.map((tag) => (
+                <button
+                  class="filter-chip"
+                  type="button"
+                  data-filter="tag"
+                  data-value={tag.name}
+                  aria-pressed="false"
+                >
+                  {tag.name}
+                  <span class="filter-chip__count">{tag.count}</span>
+                </button>
+              ))
+            }
+          </div>
+        </div>
+      </div>
+
+      <p class="archive__status" role="status" aria-live="polite" data-archive-status>
+        共 {posts.length} 篇文章
+      </p>
+
+      <ol class="archive__list" data-archive-list>
+        {
+          posts.map((post, index) => (
+            <li
+              class:list={["post-row", { "post-row--with-cover": Boolean(post.data.cover) }]}
+              data-post-row
+              data-category={post.data.category}
+              data-tags={JSON.stringify(post.data.tags)}
+            >
+              <span class="post-row__index" aria-hidden="true">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <div class="post-row__body">
+                <div class="post-row__meta">
+                  <time datetime={post.data.date}>{formatCompactDate(post.data.date)}</time>
+                  <span aria-hidden="true">/</span>
+                  <span>{post.data.category}</span>
+                  {post.data.sample && <span class="sample-badge">示例文章</span>}
+                </div>
+                <h2 class="post-row__title">
+                  <a href={withBase(`posts/${post.id}/`)}>{post.data.title}</a>
+                </h2>
+                <p class="post-row__description">{post.data.description}</p>
+                <div class="post-row__footer">
+                  <ul class="post-row__tags" aria-label="文章标签">
+                    {post.data.tags.map((tag) => (
+                      <li class="tag">{tag}</li>
+                    ))}
+                  </ul>
+                  <span class="post-row__reading">
+                    约 {estimateReadingMinutes(post.body ?? "")} 分钟
+                  </span>
+                </div>
+              </div>
+              {
+                post.data.cover && (
+                  <div class="post-row__cover">
+                    <img
+                      src={withBase(post.data.cover)}
+                      alt={`${post.data.title} 封面`}
+                      width="320"
+                      height="200"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </div>
+                )
+              }
+            </li>
+          ))
+        }
+      </ol>
+
+      <div class="archive__empty" data-archive-empty hidden>
+        <span class="status-dot" aria-hidden="true"></span>
+        <p>没有同时符合当前分类和标签的文章。</p>
+        <button class="button button--ghost" type="button" data-archive-clear>
+          清除筛选
+        </button>
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<script>
+  import "../../../scripts/article-filter";
+</script>
+
+<style>
+  .archive {
+    margin-top: clamp(2.4rem, 5vw, 4rem);
+  }
+
+  .archive__filters {
+    display: grid;
+    gap: 1rem;
+    padding: 1.1rem 1.15rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+
+  .filter-group {
+    display: grid;
+    grid-template-columns: 3.4rem minmax(0, 1fr);
+    align-items: start;
+    gap: 0.65rem;
+  }
+
+  .filter-group__label {
+    padding-top: 0.42rem;
+    color: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.08em;
+  }
+
+  .filter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.42rem;
+  }
+
+  .filter-chip {
+    display: inline-flex;
+    min-height: 2.15rem;
+    align-items: center;
+    gap: 0.38rem;
+    padding: 0.35rem 0.68rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 0.78rem;
+    line-height: 1.2;
+    transition:
+      color 150ms ease,
+      border-color 150ms ease,
+      background-color 150ms ease;
+  }
+
+  .filter-chip:hover {
+    border-color: var(--border-strong);
+    color: var(--text);
+  }
+
+  .filter-chip.is-active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--text);
+    box-shadow: inset 0 0 0 1px var(--accent-line);
+  }
+
+  .filter-chip:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .filter-chip__count {
+    color: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+  }
+
+  .filter-chip.is-active .filter-chip__count {
+    color: var(--accent-strong);
+  }
+
+  .archive__status {
+    margin-top: 1rem;
+    color: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 0.69rem;
+  }
+
+  .archive__list {
+    margin-top: 0.3rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .post-row {
+    display: grid;
+    grid-template-columns: 2.1rem minmax(0, 1fr);
+    gap: 0 0.9rem;
+    padding-block: 1.9rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .post-row--with-cover {
+    grid-template-columns: 2.1rem minmax(0, 1fr) minmax(8rem, 11.25rem);
+    gap: 0 1.4rem;
+  }
+
+  .post-row__index {
+    padding-top: 0.25rem;
+    color: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 0.69rem;
+    letter-spacing: 0.04em;
+  }
+
+  .post-row__body {
+    min-width: 0;
+  }
+
+  .post-row__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 0.67rem;
+    line-height: 1.5;
+  }
+
+  .sample-badge {
+    padding: 0.08rem 0.38rem;
+    border: 1px solid var(--accent-line);
+    border-radius: 0.25rem;
+    color: var(--accent-strong);
+    font-size: 0.61rem;
+  }
+
+  .post-row__title {
+    margin-top: 0.45rem;
+    font-family: var(--font-display);
+    font-size: clamp(1.28rem, 2vw, 1.7rem);
+    font-weight: 650;
+    letter-spacing: -0.035em;
+    line-height: 1.3;
+    text-wrap: balance;
+  }
+
+  .post-row__title a {
+    background-image: linear-gradient(var(--accent), var(--accent));
+    background-repeat: no-repeat;
+    background-position: 0 100%;
+    background-size: 0% 1px;
+    transition:
+      color 180ms ease,
+      background-size 220ms var(--ease-out);
+  }
+
+  .post-row__title a:hover {
+    color: var(--accent-strong);
+    background-size: 100% 1px;
+  }
+
+  .post-row__description {
+    max-width: 46rem;
+    margin-top: 0.6rem;
+    color: var(--muted);
+    font-size: 0.92rem;
+    line-height: 1.85;
+  }
+
+  .post-row__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 1rem;
+    margin-top: 0.9rem;
+  }
+
+  .post-row__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.32rem;
+  }
+
+  .post-row__reading {
+    color: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    white-space: nowrap;
+  }
+
+  .post-row__cover {
+    align-self: start;
+    margin-top: 0.15rem;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+    aspect-ratio: 16 / 10;
+  }
+
+  .post-row__cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .archive__empty {
+    display: grid;
+    justify-items: start;
+    gap: 0.85rem;
+    margin-top: 1.5rem;
+    padding: 1.25rem;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-lg);
+    color: var(--muted);
+  }
+
+  .archive__empty[hidden] {
+    display: none;
+  }
+
+  @media (max-width: 48rem) {
+    .filter-group {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.45rem;
+    }
+
+    .filter-group__label {
+      padding-top: 0;
+    }
+
+    .post-row,
+    .post-row--with-cover {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .post-row__index {
+      display: none;
+    }
+
+    .post-row__cover {
+      width: min(100%, 19rem);
+      margin-top: 0.5rem;
+    }
+  }
+</style>

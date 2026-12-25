@@ -1,0 +1,279 @@
+---
+import ContentHero from "../../../components/ContentHero.astro";
+import Icon from "../../../components/Icon.astro";
+import BaseLayout from "../../../layouts/BaseLayout.astro";
+import { withBase } from "../../../lib/paths";
+import { getProjects } from "../data";
+
+const projects = await getProjects();
+const detailCount = projects.filter((project) => project.hasDetailPage).length;
+---
+
+<BaseLayout
+  title="项目"
+  description="图片卡片式的项目列表：项目简介、技术栈、源码和演示入口。"
+>
+  <div class="container">
+    <ContentHero
+      eyebrow="PROJECTS / 项目"
+      title="做过什么，"
+      titleAccent="就放在这里。"
+      description="图片卡片式的项目列表。当前只有 Onion Blog 是本项目的真实记录；标注为示例的条目不代表真实项目经历，等待替换。"
+      meta={`共 ${projects.length} 个项目 · ${detailCount} 个有详情页`}
+    />
+
+    <ol class="project-grid" aria-label="项目列表">
+      {
+        projects.map((project, index) => (
+          <li>
+            <article class="project-card" id={`project-${project.id}`}>
+              <div class="project-card__cover">
+                {project.cover ? (
+                  <img
+                    src={withBase(project.cover)}
+                    alt={`${project.name} 封面`}
+                    width="800"
+                    height="500"
+                    loading={index < 2 ? "eager" : "lazy"}
+                    decoding="async"
+                  />
+                ) : (
+                  <div class="project-card__cover-fallback" aria-hidden="true">
+                    <span>{String(index + 1).padStart(2, "0")}</span>
+                  </div>
+                )}
+                <span class="project-card__number" aria-hidden="true">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                {project.featured && <span class="project-card__featured">精选</span>}
+              </div>
+
+              <div class="project-card__body">
+                <div class="project-card__heading">
+                  <h2>
+                    {project.hasDetailPage ? (
+                      <a href={withBase(`projects/${project.id}/`)}>{project.name}</a>
+                    ) : (
+                      project.name
+                    )}
+                  </h2>
+                  {project.sample && <span class="sample-badge">示例占位</span>}
+                </div>
+                <p class="project-card__description">{project.description}</p>
+
+                {project.techStack.length > 0 && (
+                  <ul class="project-card__stack" aria-label="技术栈">
+                    {project.techStack.map((tech) => (
+                      <li class="tag">{tech}</li>
+                    ))}
+                  </ul>
+                )}
+
+                <div class="project-card__links">
+                  {project.hasDetailPage && (
+                    <a class="project-link project-link--detail" href={withBase(`projects/${project.id}/`)}>
+                      查看详情
+                      <Icon name="arrow-right" size={15} />
+                    </a>
+                  )}
+                  {project.github && (
+                    <a
+                      class="project-link"
+                      href={project.github}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Icon name="github" size={15} />
+                      GitHub
+                      <Icon name="arrow-up-right" size={12} />
+                    </a>
+                  )}
+                  {project.demo && (
+                    <a
+                      class="project-link"
+                      href={project.demo}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      演示地址
+                      <Icon name="arrow-up-right" size={12} />
+                    </a>
+                  )}
+                </div>
+              </div>
+            </article>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</BaseLayout>
+
+<style>
+  .project-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    margin-top: clamp(2.4rem, 5vw, 4rem);
+  }
+
+  .project-grid > li {
+    display: flex;
+    min-width: 0;
+  }
+
+  .project-card {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    transition:
+      transform 220ms var(--ease-out),
+      border-color 220ms ease,
+      box-shadow 220ms ease;
+  }
+
+  .project-card:hover {
+    border-color: var(--accent-line);
+    box-shadow: var(--shadow);
+    transform: translateY(-3px);
+  }
+
+  .project-card__cover {
+    position: relative;
+    overflow: hidden;
+    background: var(--surface-2);
+    aspect-ratio: 16 / 10;
+  }
+
+  .project-card__cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 500ms var(--ease-out);
+  }
+
+  .project-card:hover .project-card__cover img {
+    transform: scale(1.025);
+  }
+
+  .project-card__cover-fallback {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    place-items: center;
+    background:
+      radial-gradient(circle at 75% 20%, var(--glow), transparent 55%),
+      var(--surface-2);
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 2rem;
+  }
+
+  .project-card__number {
+    position: absolute;
+    bottom: 0.65rem;
+    left: 0.72rem;
+    padding: 0.2rem 0.4rem;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 0.3rem;
+    background: rgba(3, 13, 9, 0.58);
+    color: #d7f7e8;
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    line-height: 1.3;
+  }
+
+  .project-card__featured {
+    position: absolute;
+    top: 0.72rem;
+    right: 0.72rem;
+    padding: 0.26rem 0.55rem;
+    border: 1px solid rgba(119, 237, 191, 0.42);
+    border-radius: 999px;
+    background: rgba(4, 29, 20, 0.75);
+    color: #a9ffdc;
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    line-height: 1.25;
+  }
+
+  .project-card__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1.15rem 1.2rem 1.2rem;
+  }
+
+  .project-card__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.7rem;
+  }
+
+  .project-card__heading h2 {
+    font-family: var(--font-display);
+    font-size: clamp(1.2rem, 2vw, 1.45rem);
+    font-weight: 650;
+    letter-spacing: -0.03em;
+    line-height: 1.3;
+  }
+
+  .project-card__heading a:hover {
+    color: var(--accent-strong);
+  }
+
+  .project-card__description {
+    flex: 1;
+    color: var(--muted);
+    font-size: 0.9rem;
+    line-height: 1.85;
+  }
+
+  .project-card__stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .project-card__links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 1rem;
+    margin-top: 0.15rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .project-link {
+    display: inline-flex;
+    min-height: 2.25rem;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.69rem;
+    transition: color 150ms ease;
+  }
+
+  .project-link:hover {
+    color: var(--accent-strong);
+  }
+
+  .project-link--detail {
+    color: var(--accent-strong);
+  }
+
+  @media (max-width: 48rem) {
+    .project-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>
