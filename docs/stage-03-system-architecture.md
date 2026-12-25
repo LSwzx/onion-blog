@@ -302,14 +302,14 @@ sequenceDiagram
     A->>W: GET /auth/callback
     W->>D: 原子消费 state；一次性使用
     W->>G: 服务端 POST access_token<br/>code + client_secret + code_verifier
-    G-->>W: access_token (+refresh_token)、expires_in
+    G-->>W: access_token、expires_in（不保存 refresh_token）
     W->>G: GET /user（或适用的用户 API）
     G-->>W: 不可变 GitHub 数字 ID、登录名
     W->>W: 数字 ID 是否在服务端 allowlist
     W->>D: 写入加密 Token 会话 + 随机会话哈希
     W-->>A: Set-Cookie 会话 ID；HttpOnly; Secure; SameSite=Lax/Strict<br/>302 /admin/
     A->>W: /api/* 同源请求 + Cookie
-    W->>D: 查会话哈希；必要时刷新 Token
+    W->>D: 查会话哈希与到期时间；过期即重新登录
     W->>W: 每次重验 allowlist 与权限
 ```
 
@@ -317,10 +317,10 @@ sequenceDiagram
 
 - OAuth Client Secret、App 凭据、会话加密密钥只存在 Worker Secret；不在 Git、不发送给浏览器、不写日志。
 - `state` 与 `code_verifier` 保存在 DO，带 TTL、绑定浏览器的一次性 Cookie，回调原子消费一次。PKCE 使用 S256。OAuth code 10 分钟过期是 GitHub 的平台行为，我们仍立即交换并一次性使用。
-- GitHub App 用户令牌默认 8 小时；会话保存到期时间，接近到期时使用 refresh token 刷新并轮换，refresh 失效则重登录。发生撤销、401/403 等凭证错误时删除会话并清 Cookie，不自动无限重试。
-- Cookie 只放随机不透明会话 ID（至少 256 位随机性），服务端保存其哈希；设置 `HttpOnly; Secure; SameSite=Lax（或 Strict）; Path=/`，可用 `__Host-` 前缀。不把 Access/Refresh Token 放进 Cookie、localStorage、URL 或前端状态。
-- 会话在 DO 中强一致；退出登录 POST 先删除服务端会话（同时尝试撤销 GitHub 授权），再清 Cookie，所以重放旧 Cookie 也不能继续写入。登录时轮换会话 ID；对并发会话数量/生命周期设上限。
-- 每次写的授权都重新计算，不能只靠“已登录”。allowlist 用 GitHub 数字 ID 而非可变登录名；可选在用户权限变化时用 GitHub API 结果反映真实权限。
+- GitHub App 用户令牌默认约 8 小时；阶段六/七**不保存 refresh token**，会话到期时间取 `SESSION_TTL_SECONDS` 与令牌 `expires_in` 的较小值，到期后重新登录。发生会话过期/解密失败时删除服务端会话并清 Cookie，不自动无限重试。GitHub 返回 401/403 时的 API 错误会展示给管理员；当前版本不主动探测或刷新权限。
+- Cookie 只放随机不透明会话 ID（32 字节随机值的 base64url），服务端仅保存 `session:` 前缀的 SHA-256 哈希；设置 `HttpOnly; SameSite=Lax; Path=/`，生产默认 `Secure`（本地 HTTP 验证显式设为 false）。没有使用 `__Host-` 前缀。Access Token 在 DO 中 AES-256-GCM 加密保存，不出现在 Cookie、localStorage、URL、前端状态或日志中。
+- 会话在 DO 中强一致；退出登录 POST 删除当前服务端会话并清 Cookie，因此重放旧 Cookie 会在 `/api/me` 等入口被拒绝。**退出不调用 GitHub 撤销接口**：上游 GitHub 授权/访问令牌仍可能有效到期，重新登录仍可能不弹授权。若浏览器带着旧会话重新登录会删除旧会话；除此之外没有并发会话数量上限，只有统一的到期时间。
+- allowlist 用 GitHub 数字 ID 而非可变登录名，每次认证和登录回调都重验；真正的仓库写权限仍由 GitHub API 使用短期令牌校验。没有额外的 GitHub 用户权限查询/缓存。
 - 写接口做 Origin 校验和 CSRF 令牌（SameSite 只是纵深防御，不是唯一防线）；CORS 精确允许同源/未来明确来源，绝不允许 `*` 带凭据。
 - 认证失败使用统一少量错误码，避免暴露敏感区别；登录/回调/写入/上传分别限流。
 
@@ -330,9 +330,9 @@ sequenceDiagram
 
 | 数据 | TTL/清理 | 是否必须可重建 |
 | --- | --- | --- |
-| OAuth state + 加密 verifier/challenge、callback 绑定 | 约 10 分钟，一次性消费 | 是；过期即重新登录 |
-| Session（会话哈希、用户 ID、加密 Access/Refresh Token、到期时间、CSRF secret 引用） | 短期可配置，退出/失效即删 | 是；重新授权即可 |
-| Idempotency key → 操作结果/进行中状态 | 例如 24 小时，过期清理 | 是；超期重复提交仍需业务层检查 |
+| OAuth state hash、浏览器 nonce hash、PKCE verifier、redirect_uri | 约 10 分钟，一次性消费；失败也消费 | 是；过期即重新登录 |
+| Session（会话哈希、用户 ID、登录名、头像、加密 Access Token、到期时间、CSRF token） | 短期可配置，退出/失效即删 | 是；重新授权即可 |
+| Idempotency key → 操作结果/进行中状态 | 成功的记录约 24 小时后清理；90 秒无更新的 pending 允许查 commit trailer 后恢复 | 是；超期重复提交仍需业务层检查 |
 | Rate limit 计数桶 | 按窗口过期 | 是 |
 | Audit outbox（待写 Git 的审计事件） | 确认写入后删除 | 是；尽量重试，不将丢失伪装成已审计 |
 
@@ -362,15 +362,10 @@ sequenceDiagram
       W->>D: 记录 commitSha / 成功
       W->>G: 写入审计分支事件（重试 outbox）
       W-->>A: 已提交，附 commitSha；之后轮询构建状态
-    else 非 fast-forward / 冲突
-      G-->>W: 409/422 等失败
-      W->>G: 重新读取 main，比较本操作触及的路径
-      alt 不重叠，可安全重放
-        W->>W: 在最新基线上重建树与 commit，有限次重试
-      else 同一路径被修改
-        W->>D: 记录冲突，保留操作信息
-        W-->>A: 冲突，返回双方 SHA/路径；保留编辑内容
-      end
+    else 非 fast-forward / baseHead 已过期
+      G-->>W: ref 更新 409/422，或提交前读数发现 head 已移动
+      W->>D: 记录失败；不自动 rebase
+      W-->>A: 409 CONFLICT；保留编辑内容和本地草稿
     end
     A->>W: GET /api/operations/:id / build-status
     W->>G: 查询与该 commit 关联的 workflow/Pages 状态
@@ -381,10 +376,10 @@ sequenceDiagram
 
 - 使用 Git Data API 构造一个 commit 指向 main：每个变化文件一个 blob，写入一个以 `base_tree` 为基础的新 tree；删除用 `sha: null`；新增/修改用新模式；空目录不存在于 Git 的语义无需处理。文件夹由路径自动创建。
 - Contents API 用于简单读取/查询即可；多文件发布不逐个 Contents API 更新，因为会产生多个提交且无跨文件原子性。
-- 引用更新**永远不传 `force: true`**。若远端移动：重新读取最新 head；同一路径被改则返回冲突让用户处理；只是无关新提交则在新 base 上重建后有限重试。任何情况下都不覆盖他人更新。
-- 错误分类：输入/Schema/路径/权限/内容冲突一般不可重试；429、次级限流、部分 5xx、网络超时做有限次指数退避，尊重 `Retry-After` / `x-ratelimit-reset`。重试前根据操作 ID/幂等状态确认前次是否已提交成功，避免重复 commit。
+- 引用更新**永远不传 `force: true`**，并且阶段六/七采用更保守的规则：编辑器或校验返回的 `baseHead` 与当前 main 不相等就立即 409 CONFLICT，不自动合并、不自动在新 base 上 rebase。管理员重新加载后再次确认即可；本地表单与浏览器草稿不会因冲突丢失。
+- GitHub 读取和对创建 Git 对象的安全 POST 最多尝试 3 次（网络错误/429/部分 5xx，短时间 `Retry-After` 才等待）；PATCH ref 更新不自动重试，避免在结果未知时重复写入。失败后同一 `Idempotency-Key` 可重试：Worker 先查最近提交的 `Onion-Operation: <id>` trailer，找到则复用原提交，不会再提交一次。
 - 所有校验在创建 Git 对象前完成；失败不能留下指向半成品的分支。未引用的 blob/tree 可能暂时存在，但不是发布。
-- 一次 Worker 调用最多 50 个子请求；取 ref/commit/tree、N 个 blob、tree、commit、ref 更新、审计/冲突处理都要占用。初版按**单次最多 32 个变化文件**限流并在实际联调时用更严格的值/调整，超出时提示分批；绝不把多个 commit 宣称为一次原子发布。
+- 一次 Worker 调用最多 50 个子请求；取 ref/commit/tree、N 个 blob、tree、commit、ref 更新、审计/冲突处理都要占用。阶段六/七在准备操作时限制单次最多 32 个变化路径，超出会拒绝并要求分批；不会把多个 commit 宣称为一次原子发布。真实 Cloudflare 下的子请求/CPU 预算仍待实际部署测量。
 - 提交信息由服务端按约定生成，管理员在确认前可改；最终写入前服务端再验证一次内容没有在确认后被改变。
 - 响应不返回 Token；返回 commit SHA、操作 ID、状态等。前端轮询有最大时长/退避，不在一个请求里等待完整部署。构建失败要展示失败状态；即使构建失败，Git 内容已经写入的事实要据实说明，由管理员决定修复或回滚。
 
@@ -409,20 +404,21 @@ API 统一返回：
 
 ## 3.8 后台 API 资源轮廓
 
-以下是实现边界，不是已实现接口。所有 `/api/*` 都要求会话和 allowlist（健康检查除外）。
+以下是阶段六/七已实现的实际接口（`backend/src/index.ts`）。除 `/api/health` 外，所有 `/api/*` 都要求会话和 allowlist；变更接口还要求同源 Origin 与 `X-CSRF-Token`。写操作还需要 UUID 形式的 `Idempotency-Key`。
 
 | 资源 | 职责 | 典型路由 |
 | --- | --- | --- |
-| 认证 | 登录、回调、会话、退出 | `GET /auth/login`, `GET /auth/callback`, `GET /api/me`, `POST /auth/logout` |
-| 内容读取 | 读当前仓库树、单资源、删除区列表，用于编辑器和列表 | `GET /api/content/:module`, `GET /api/content/:module/:id`, `GET /api/trash` |
-| 校验 | 发布前统一验证（与构建共用契约） | `POST /api/validate` |
-| 发布/保存 | 提交一次原子操作、查询状态、冲突反馈 | `POST /api/operations`, `GET /api/operations/:id` |
-| 上传 | D3 接收已优化图片或分片、验证、写入、返回资产路径 | `POST /api/uploads`（stream/multipart 细节阶段六定） |
-| 回收站 | 软删、恢复、永久删除（仍走操作/确认） | `POST /api/trash`, `POST /api/operations` |
-| 构建状态 | 查询关联的 GitHub Actions/Pages 进度 | `GET /api/build-status/:operationId` |
-| 审计 | 管理员查看最近的审计事件 | `GET /api/audit` |
+| 认证/会话 | 登录、回调、当前用户与 CSRF、退出 | `GET /auth/login`, `GET /auth/callback`, `GET /api/me`, `POST /auth/logout`；公开的 `GET /api/health` 只返回服务名与是否已配置 |
+| 内容读取 | 一次返回主分支的配置、文章（含草稿）、项目、友链、导航、回收站与 head，供后台渲染 | `GET /api/bootstrap` |
+| 校验 | 发布前统一验证并返回提交信息/摘要/变化路径，不写仓库 | `POST /api/validate` |
+| 发布/保存 | 一次原子提交；支持 `post.save`, `post.delete`, `project.save`, `project.delete`, `friends.save`, `navigation.save`, `config.save`, `trash.restore`, `trash.purge` | `POST /api/operations`（请求体 `{ operation, commitMessage? }`，`Idempotency-Key` 必填；重复键返回原结果） |
+| 上传 | 接收 JSON base64（不是 multipart）、验证签名/大小，SVG 服务端允许列表清理后以单独原子提交写入 `public/uploads/yyyy/mm/<hash>.<ext>` | `POST /api/uploads` |
+| 媒体预览 | 鉴权读取 `public/images` 或 `public/uploads` 中的图片并代理给后台预览，禁止路径穿越/未知扩展名 | `GET /api/media?path=/uploads/...` |
+| 回收站 | 软删/恢复/永久删除都通过 operation；返回统一操作结果 | `POST /api/operations`（`trash.restore` / `trash.purge`） |
+| 构建状态 | 按 commitSha 查询 GitHub Actions 运行；无工作流时如实返回 `no-workflow` | `GET /api/build-status?commitSha=<sha>` |
+| 审计 | 读取 `system-audit` 分支最近事件；不存在的分支返回空列表 | `GET /api/audit?limit=120` |
 
-管理员界面由 Worker Static Assets 在 `/admin/` 提供，采用与公开站相同的设计令牌；不与 API 跨源。未发布的页面代码可公开被下载也无妨，因为页面内没有秘密，授权完全在 Worker API。
+管理员界面由 Worker Static Assets 在 `/admin/` 提供（`admin/dist` 构建产物），采用与公开站相同的设计令牌，页面与 API 同源。未发布的页面代码可公开被下载也无妨，因为页面内没有秘密，授权完全在 Worker API。Worker 对所有 HTML 响应附加 CSP、`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer` 等头部。
 
 ## 3.9 部署架构
 
@@ -449,11 +445,11 @@ flowchart TB
   ActionsRunner["（D3 备选）图片优化 workflow"] -.-> Main
 ```
 
-- **本地：** `pnpm dev`（使用 `/onion-blog/` base）、`pnpm check`、`pnpm build`、`pnpm preview`、`pnpm test`、`pnpm test:e2e`。E2E 以本机 Chrome/Edge channel 启动，不依赖第三方服务。当前没有真实 `WORKER` 或后端运行命令，后续加入。
+- **本地：** 公开站使用 `pnpm dev`（`/onion-blog/` base）、`pnpm check`、`pnpm build`、`pnpm preview`、`pnpm test`；后台/Worker 使用 `pnpm build:admin`、`pnpm check:admin`、`pnpm check:backend`、`pnpm test:backend`、`pnpm --dir backend dev`。`pnpm test:phase6-7` 会自动构建后台、启动本机模拟 GitHub/OAuth 和 `wrangler dev --local`，以 Chrome 真实浏览器验收；不需要云端凭据，但需要先安装 Chrome 和 workerd 构建批准。
 - **预览/生产静态：** 采用 GitHub Actions 自定义构建和 Pages artifact 部署；公开仓库标准 runner 免费，且自定义工作流不受“每小时 10 次构建”的软限制。构建成功后才 deploy；失败保留现有站点，具体行为阶段九验收。
-- **Worker：** 计划独立 Wrangler 部署（首次部署和后续通过受保护环境手动/自动即可），部署前跑类型检查与单元测试；不在阶段四创建伪后端部署。Workers Free 保持默认，未经批准不升 Paid、不启用按量付费产品。
+- **Worker：** `backend/wrangler.jsonc` 已准备 Worker + Static Assets + SQLite Durable Object 迁移与本地开发配置，但**尚未部署到 Cloudflare**；没有真实 `CLOUDFLARE_API_TOKEN`/账户凭据。部署前仍需所有者创建 GitHub App、配置 Secrets/allowlist、执行 `wrangler deploy` 并保留本地验收结果。Workers Free 保持默认，未经批准不升 Paid、不启用按量付费产品。
 - **域名：** 第一版用 `lswzx.github.io/onion-blog/` 和 `*.workers.dev`；自定义域仅作为后续可选步骤，不改代码中的根路径假设。将来如把 Pages 与 API 都用同一可注册域，能简化后台同源迁移，但当前 D4-B 不依赖它。
-- **Secrets 清单（未来 Worker；全部不入库）：** `GITHUB_APP_CLIENT_ID`、`GITHUB_APP_CLIENT_SECRET`、`SESSION_ENCRYPTION_KEY`、`ADMIN_GITHUB_IDS`、`GITHUB_REPOSITORY`、`SESSION_TTL` 等非敏感变量；Cloudflare 部署 token/account id 仅在 CI/CD 环境凭据中。当前阶段未创建任何真实 Secret。
+- **Secrets 清单（Worker；全部不入库）：** `GITHUB_APP_CLIENT_ID`、`GITHUB_APP_CLIENT_SECRET`、`SESSION_ENCRYPTION_KEY`（base64 编码的 32 字节 AES 密钥）、`ADMIN_GITHUB_IDS`；非敏感变量包括 `GITHUB_REPOSITORY`、`GITHUB_BRANCH`、`AUDIT_BRANCH`、`GITHUB_OAUTH_BASE`、`GITHUB_API_BASE`、`SESSION_TTL_SECONDS`、`COOKIE_SECURE`。本地使用 `backend/.dev.vars`（已忽略），模板见 `.dev.vars.example`；Cloudflare 部署 token/account id 仅在 CI/CD 环境凭据中。当前阶段未创建任何真实 Secret，真实 OAuth/Worker 部署尚未验证。
 - **GitHub App 权限：** 安装目标仅限本仓库；Contents: Read and write；Actions: Read（读取工作流状态）；Metadata 只读随附。若使用审核分支需要 Contents 写，仍由同一权限覆盖。不开 Workflows 写权限，Worker 路径校验拒绝 `.github/**`。
 - **费用：** 静态托管与公开仓 Actions 免费；Workers Free + DO Free 额度见阶段一/二报告，超限是报错/限流而不是自动扣费。KV 不用于关键会话。域名费用（若未来使用）不是当前支出。
 
@@ -467,8 +463,8 @@ flowchart TB
 | 未授权写入 | allowlist 数字 GitHub ID；每次写重新校验会话+身份；GitHub 服务端权限再验证；前端隐藏不是控制 |
 | CSRF/跨站读取 | 同源后台 + SameSite Lax/Strict + Origin/CSRF token；CORS 精确白名单；不开放通配凭据 |
 | 路径穿越/覆盖敏感文件 | 统一路径规范化与允许前缀；拒绝 `..`、编码/斜杠绕过、`.git`、`.github/workflows`；白名单模块路径；项目/文章 ID 约束 |
-| 恶意 Markdown/HTML XSS | 默认禁用原始 HTML；白名单 sanitize；代码高亮类受控；CSP 后续配置；不把用户输入写 innerHTML |
-| SVG/文件上传攻击 | 真实内容检查；SVG 允许列表清理；限制 5MB 和格式；拒绝可疑外部引用；服务端提交优化结果；避免 SVG 同源直接加载风险（后续可加独立源/下载策略） |
+| 恶意 Markdown/HTML XSS | 公开站 Markdown 的原始 HTML 节点在构建时剥离，代码高亮类受控；管理后台 Markdown 预览用 `marked` + DOMPurify 清理；后台 HTML 响应已配置 CSP，图片仅经同源鉴权代理预览 |
+| SVG/文件上传攻击 | 真实文件头/基本结构检查；SVG 用 @xmldom 解析后按允许列表清理（移除脚本、事件属性、外部引用、style、foreignObject 等）；限制 5MB 和格式；GIF/动画 WebP 保留原字节以避免静态化；`/api/media` 响应带 `default-src 'none'; sandbox` CSP |
 | 重复提交、盲目重试 | 幂等键+DO 短期结果；写后核查 commit；有限次退避；冲突不自动覆盖 |
 | GitHub 限流/不可用 | 分类处理、退避、取消非必要请求；告知用户稍后重试，不滚动无限重试 |
 | 公开仓库信息公开 | D1 明示：草稿、回收站、审计可公开；不存真正敏感信息；隐私说明如实描述；未来若需隐私改架构 |
@@ -485,15 +481,15 @@ flowchart TB
 | 浏览器 E2E | 主题三态与持久化、系统跟随、减少动态、键盘、窄屏无溢出、基础路由；阶段四已有子集 |
 | 部署/安全 | 实际操作 Pages、Worker、OAuth；Token 泄漏检查、CSP/响应头、上传类型、GitHub 限流与冲突恢复（阶段九） |
 
-阶段四的自动化只声称覆盖当前基础层；后续功能不能用基础层测试代替自身测试。
+阶段六/七已运行 `pnpm test:backend`（图片/操作单测）与 `pnpm test:phase6-7`（27 个本机浏览器/Worker 集成检查）；真实云端 OAuth、Workers Free CPU/内存与 GitHub 限流仍需部署后实测。阶段四/五的自动化只声称覆盖各自基础能力，不能代替阶段六/七验收。
 
-## 3.12 已知风险与阶段五入口
+## 3.12 已知风险与后续入口
 
 1. **D1 的隐私取舍已生效**：当前仓库公开，真实草稿会在仓库可见；不要把敏感数据写进去。README 与仓库描述已统一为公开。如需保密，先走 D1 迁移分析。
 2. **D2 的 DO 例外只限安全运行态**：如果严格“唯一存储”被重新解释为连会话也不能存，需重新设计安全机制；不得偷偷落库。
-3. **D3 的浏览器优化尚待阶段六原型**：首版没有服务端图片优化代码。必须用真实 5MB 文件、动图、SVG 和 Workers Free 限制测试，不合格就切到预定的 Actions 路线，不启用付费。
+3. **D3 的浏览器优化已有本机原型，但真实 Workers Free 限制未实测**：浏览器用 Canvas 将 JPG/PNG/静态 WebP 转成体积更小的 WebP（最大边 2400px，质量 0.82）；GIF/动画 WebP 保留原字节；SVG 由服务端清理。本机验收用约 1.7MB 的 PNG 生成约 27KB 的 WebP。5MB 原始文件、最坏 SVG、CPU 10ms/内存和真实 Workers Free 限制尚未在 Cloudflare 实测；若不合格，再走预定的 GitHub Actions 异步优化路线，不启用付费。
 4. **搜索索引规模**：阶段五选用 MiniSearch 结构化索引并通过样例与中文/跨模块验收；当文章正文继续增长时，需要评估分片/延迟加载以控制首包体积。当前没有第三方搜索服务。
 5. **真实个人资料和内容未提供**：目前所有昵称以外资料为明确占位；不得在阶段五/八编造经历、能力或项目。
-6. **部署与 OAuth/Giscus 应用尚未配置**：阶段四没有发布到 GitHub Pages、没有创建 Worker、没有注册 GitHub App、没有启用 Discussions。阶段九/八需所有者完成必要授权/Secret 填写；在这些步骤前不标记“已部署/已安全验证”。
+6. **部署、OAuth 与 Giscus 尚未配置**：没有发布到 GitHub Pages、没有真实 Cloudflare Worker、没有注册 GitHub App、没有启用 Discussions；`config/comments.json` 与 Schema 已添加但评论区仍禁用，属于第八阶段。真实 OAuth/部署/线上评论需所有者完成必要授权/Secret 填写；在这些步骤前不标记“已部署/已安全验证”。
 
-阶段五从 `posts` 与 `projects` 两个模块开始验证注册机制，再做友链、导航、全站搜索；在模块验收前不开始第六阶段管理后台。
+阶段六/七已完成本机实现与验收；第八阶段（Giscus 等）尚未开始。阶段九的 Pages/Worker 真实部署、GitHub App 安装与线上安全验收仍未执行。

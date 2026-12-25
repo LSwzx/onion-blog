@@ -15,7 +15,12 @@
     "check": "astro check",
     "test": "tsx --test tests/theme-core.test.ts tests/config-schema.test.ts tests/content-schema.test.ts tests/search-core.test.ts tests/text.test.ts",
     "test:e2e": "node tests/phase4-acceptance.mjs",
-    "test:phase5": "node tests/phase5-acceptance.mjs"
+    "test:phase5": "node tests/phase5-acceptance.mjs",
+    "build:admin": "pnpm --dir admin build",
+    "check:admin": "pnpm --dir admin typecheck",
+    "check:backend": "pnpm --dir backend check",
+    "test:backend": "pnpm --dir backend test",
+    "test:phase6-7": "node tests/phase6-7-e2e.mjs"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "7.4.0",

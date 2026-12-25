@@ -1,4 +1,5 @@
 import footerJson from "../../config/footer.json";
+import commentsJson from "../../config/comments.json";
 import homepageJson from "../../config/homepage.json";
 import profileJson from "../../config/profile.json";
 import seoJson from "../../config/seo.json";
@@ -7,6 +8,7 @@ import socialJson from "../../config/social.json";
 import themeJson from "../../config/theme.json";
 import {
   footerSchema,
+  commentsSchema,
   homepageSchema,
   profileSchema,
   seoSchema,
@@ -22,7 +24,8 @@ type ConfigName =
   | "theme"
   | "homepage"
   | "footer"
-  | "seo";
+  | "seo"
+  | "comments";
 
 function parseConfig<T>(
   name: ConfigName,
@@ -49,5 +52,6 @@ export const theme = parseConfig("theme", themeSchema, themeJson);
 export const homepage = parseConfig("homepage", homepageSchema, homepageJson);
 export const footer = parseConfig("footer", footerSchema, footerJson);
 export const seo = parseConfig("seo", seoSchema, seoJson);
+export const comments = parseConfig("comments", commentsSchema, commentsJson);
 
-export const config = { site, profile, social, theme, homepage, footer, seo };
+export const config = { site, profile, social, theme, homepage, footer, seo, comments };

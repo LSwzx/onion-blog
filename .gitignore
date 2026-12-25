@@ -3,6 +3,11 @@ dist/
 .astro/
 .pnpm-store/
 .wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.env.local
+admin/dist/
 coverage/
 playwright-report/
 test-results/

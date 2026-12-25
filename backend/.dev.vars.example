@@ -1,0 +1,18 @@
+# Copy to backend/.dev.vars for local `pnpm --dir backend dev`.
+# Never commit real secrets. Production values belong in Worker Secrets.
+GITHUB_APP_CLIENT_ID=replace-with-github-app-client-id
+GITHUB_APP_CLIENT_SECRET=replace-with-github-app-client-secret
+# base64-encoded 32 random bytes, for example: openssl rand -base64 32
+SESSION_ENCRYPTION_KEY=replace-with-base64-32-byte-key
+# Comma-separated immutable numeric GitHub user IDs allowed to administer.
+ADMIN_GITHUB_IDS=1001
+# Local dev uses http://127.0.0.1:8787. Set true for production HTTPS.
+COOKIE_SECURE=false
+
+# Keep the default https://github.com and https://api.github.com for real
+# GitHub OAuth. The automated E2E overrides these only for its local mock.
+
+GITHUB_REPOSITORY=LSwzx/onion-blog
+GITHUB_BRANCH=main
+AUDIT_BRANCH=system-audit
+SESSION_TTL_SECONDS=28800

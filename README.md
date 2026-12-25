@@ -1,6 +1,6 @@
 # Onion Blog
 
-个人技术博客与开发者作品集网站。当前完成到**第五阶段：核心内容模块开发**，尚处于搭建阶段；管理后台、Worker 后端、评论与线上部署还未实现。
+个人技术博客与开发者作品集网站。当前已完成到**第七阶段：安全与后端服务**，并同时完成**第六阶段：管理后台**；仍处于本地开发与验收阶段，尚未部署到 GitHub Pages / Cloudflare，真实 GitHub App 与 OAuth 也尚未注册配置。
 
 ## 当前已有内容
 
@@ -18,22 +18,37 @@
 - `config/*.json` 配置、`content/*` 内容均有 Zod 校验；个人资料目前是**明确标注的占位内容**。
 - 主题、配置、内容、搜索分词与摘要处理的单元测试；Chrome 真实浏览器验收。
 
+### 管理后台与 Worker（阶段六/七）
+
+- **后台**：`admin/` 是 React + Vite 单页应用，由 Worker Static Assets 在 `/admin/` 同源提供。包含登录、概览、文章、项目、友链、导航、站点配置、回收站、操作审计。
+- **文章编辑器**：Markdown 与实时预览分栏、本机自动保存与恢复、草稿/发布确认、可修改提交信息、图片上传并插入正文、封面路径与预览。
+- **其他管理**：项目 JSON + 可选详情 Markdown；友链/导航分组与排序编辑；`config/*.json` 原始 JSON 编辑与服务端 Schema 校验；软删除、恢复、需明确确认的永久删除；GitHub Actions 构建状态。
+- **Cloudflare Worker**：`backend/` 实现 GitHub App 用户 OAuth（PKCE S256 + state + 浏览器 nonce）、AES-256-GCM 加密 Access Token、DO 会话与一次性 state、GitHub 数字 ID allowlist、Origin/CSRF 校验、限流、幂等键、Git Data API 原子提交（单父提交、`force: false`）、审计 outbox、图片签名/结构校验与 SVG 服务端白名单清理。
+- **内容事实源**：文章、配置、图片与审计都在 GitHub；Durable Object（SQLite）只保存短生命周期安全状态。回收站记录位于 `content/.trash/`；审计位于独立的 `system-audit` 分支。
+- **图片**：浏览器先把 JPG/PNG/静态 WebP 用 Canvas 转为体积更小的 WebP（最长边 2400px、质量 0.82）；GIF 与动画 WebP 保留原字节；SVG 由服务端清理后保存。单张原图上限 5 MB，服务端独立校验文件头/结构。
+- **状态**：配置 `config/comments.json` 与 Schema 已存在，但评论区未接入，仍是禁用状态；部署 workflow、真实 Worker 部署、GitHub App、Giscus 属于后续阶段，**尚未完成**。
+
 ## 当前内容是示例
 
 当前三篇已发布文章、四个友链与一个项目卡片都明确标注为示例，只用于验证模块与交互，不代表站点所有者的真实经历或项目。导航中的外链是实际可访问的官方文档。
 
-替换真实内容时：
+替换真实内容时，可以直接编辑仓库文件，也可以使用后台（本机 Worker 联调或部署后）：
 
-- 文章：编辑 `content/posts/*.md`，草稿使用 `status: "draft"`。
-- 项目：编辑 `content/projects/*.json`；需要详情页时，同时提供 `content/projects/details/<id>.md`。
-- 友链：编辑 `content/friends.json`。
-- 导航：编辑 `content/navigation.json`。
+- 文章：`content/posts/*.md`，草稿使用 `status: "draft"`。
+- 项目：`content/projects/*.json`；需要详情页时，同时提供 `content/projects/details/<id>.md`。
+- 友链：`content/friends.json`。
+- 导航：`content/navigation.json`。
 
-## 重要说明
+## 重要说明与已知限制
 
-- 仓库当前是 **public**。第一版决议接受公开仓库：未发布草稿仍会被构建、搜索、RSS 与 Sitemap 排除，但不能承诺对能读取仓库的人保密。个人隐私草稿请勿直接写入。
+- 仓库当前是 **public**：未发布草稿不会进入公开构建、搜索、RSS 与 Sitemap，但草稿、回收站、审计和 Git 历史都能被能读取仓库的人看到。不要把真正敏感的草稿写入仓库。
 - 昵称 `Onion`、简介、技术方向与技能标签均为占位，不代表真实经历、能力或项目。
-- 目前没有线上部署、Worker、GitHub App、Giscus、访问统计或图片上传后端。功能未测试/未部署就不会标为完成。
+- 目前**没有线上部署、真实 Worker、真实 GitHub App OAuth、Giscus、访问统计或真实 Actions 部署**。本机验收使用模拟 GitHub/OAuth 与 Wrangler local；真实 OAuth/部署未实机验证。
+- Workers Free 的 10ms CPU、内存和子请求预算没有在真实 Cloudflare 测量；5 MB 图片上传与最坏情况 SVG 仍可能超出限制。浏览器优化、SVG 清理的实际路径已通过本机验收；若真实限制不合格，预定备选是 GitHub Actions 服务端优化，而不是启用付费服务。
+- GitHub App Access Token 不保存 refresh token；会话到期时间取 `SESSION_TTL_SECONDS` 与令牌 `expires_in` 的较小值，到期后需重新登录。退出登录会删除 Worker 会话并清 Cookie，但**不会调用 GitHub 撤销上游授权/令牌**。
+- 冲突策略是严格的：只要 main 的 head 已移动就返回 409 并保留编辑内容，不自动 rebase/合并；不会强制推送或覆盖远端。后台草稿保存在浏览器 `localStorage`，提交前仍可恢复。
+- GIF 与动画 WebP 不会做有损重编码以保留动画；若浏览器无法优化某张栅格图，会退回上传原始内容并由服务端校验。浏览器无法优化并不等于无损压缩保证。
+- 审计失败登录事件先进入 DO outbox，需要下一次成功管理员登录/操作/读取审计时才有 GitHub 凭据写入 `system-audit`；审计写入失败不会宣称内容写入失败。审计分支是公开的，旧提交与“永久删除”的内容仍可能留在 Git 历史中。
 - 本项目默认只使用免费方案，任何 Paid 服务或收费资源都需要事先明确批准。
 
 ## 本地开发
@@ -44,9 +59,9 @@
 pnpm install
 pnpm dev                 # http://127.0.0.1:4321/onion-blog/
 pnpm check               # Astro / TypeScript 检查
-pnpm build               # 生成 dist/（12 个页面 + 搜索索引）
+pnpm build               # 生成 dist/
 pnpm preview --port 4321 # 预览生产构建
-pnpm test                # 23 个单元测试（含 tsx）
+pnpm test                # 根单元测试（含 tsx）
 ```
 
 真实浏览器验收需要先在一个终端运行 `pnpm preview --port 4321`，再在另一个终端运行：
@@ -56,7 +71,24 @@ pnpm test:e2e            # 第四阶段基础层的回归验收
 pnpm test:phase5         # 第五阶段内容模块与搜索验收
 ```
 
-默认使用已安装的 Chrome channel；如使用 Edge 可先设置 `$env:PLAYWRIGHT_CHANNEL = "msedge"`。脚本不下载浏览器，只在本机启动 Chromium 系浏览器。验收截图写入 `docs/assets/phase-04/` 与 `docs/assets/phase-05/`。
+默认使用已安装的 Chrome channel；如使用 Edge 可先设置 `$env:PLAYWRIGHT_CHANNEL = "msedge"`。脚本不下载浏览器，只在本机启动 Chromium 系浏览器。验收截图写入 `docs/assets/phase-04/`、`docs/assets/phase-05/` 与 `docs/assets/phase-06-07/`。
+
+### 管理后台 / Worker 本机开发
+
+```powershell
+pnpm build:admin         # 构建 admin/dist/admin 供 Worker Static Assets 使用
+pnpm check:admin         # 后台 TypeScript
+pnpm check:backend       # Worker TypeScript
+pnpm test:backend        # 图片校验/清理、操作与回收站单测
+```
+
+本机运行 Worker 前，将 `backend/.dev.vars.example` 复制为 `backend/.dev.vars`，填入开发用 GitHub App `CLIENT_ID`/`CLIENT_SECRET`、AES 密钥（base64 编码的 32 字节）与管理员数字 ID allowlist；`.dev.vars` 已被忽略。然后运行 `pnpm --dir backend dev`（默认 8787）。此流程需要真实的 GitHub App 开发配置才能完成 OAuth；没有凭据时使用下面的自包含验收：
+
+```powershell
+pnpm test:phase6-7       # 自动启动模拟 GitHub/OAuth + wrangler dev --local + Chrome
+```
+
+该脚本会自行构建后台、启动本机模拟服务与 Wrangler local，并执行 27 个检查点；不需要云端凭据，也不修改真实 GitHub 仓库。它覆盖：allowlist 拒绝、OAuth state 重放拒绝、Cookie 属性、本地草稿恢复、草稿/发布提交、图片优化与上传、项目创建/回收站恢复/永久删除、友链与导航保存、配置校验与保存、审计事件、CSRF/Origin、过期 baseHead 冲突、幂等重放/冲突、`no-workflow` 构建状态、390px 窄屏与退出登录/会话吊销。
 
 ## 文档
 
@@ -64,5 +96,6 @@ pnpm test:phase5         # 第五阶段内容模块与搜索验收
 - [阶段三系统架构设计](docs/stage-03-system-architecture.md)
 - [阶段四基础架构开发报告](docs/stage-04-foundation-report.md)
 - [阶段五核心内容模块开发报告](docs/stage-05-content-modules-report.md)
+- [阶段六/七管理后台与安全后端报告](docs/stage-06-07-admin-security-report.md)
 
-后续阶段会补充：前台内嵌式管理后台、Cloudflare Workers 后端、图片上传与优化、评论/RSS/Sitemap、部署流程与安全验收。
+后续阶段会补充：Giscus 评论实际接入、RSS/Sitemap、部署 workflow、真实 Cloudflare/GitHub App 配置与线上安全验收。阶段六/七完成后停止，未开始第八阶段。

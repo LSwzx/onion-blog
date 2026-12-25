@@ -44,7 +44,11 @@ export const siteSchema = z.object({
     .number()
     .int()
     .min(2000)
-    .max(new Date().getFullYear() + 1),
+    .refine((value) => value <= new Date().getFullYear() + 1, {
+      // Evaluate per parse rather than at module initialization: a Worker
+      // isolate can evaluate modules before its runtime clock is available.
+      message: "startYear 不能晚于当前年份的下一年",
+    }),
   repository: urlSchema,
 });
 
@@ -112,4 +116,20 @@ export const seoSchema = z.object({
   defaultTitle: nonEmptyText,
   description: nonEmptyText,
   twitterCard: z.enum(["summary", "summary_large_image"]),
+});
+
+export const commentsSchema = z.object({
+  enabled: z.boolean(),
+  provider: z.literal("giscus"),
+  repo: z.string().trim().max(120),
+  repoId: z.string().trim().max(160),
+  category: z.string().trim().max(80),
+  categoryId: z.string().trim().max(160),
+  mapping: z.enum(["pathname", "url", "title", "og:title", "specific", "number"]),
+  strict: z.enum(["0", "1"]),
+  reactionsEnabled: z.enum(["0", "1"]),
+  emitMetadata: z.enum(["0", "1"]),
+  inputPosition: z.enum(["top", "bottom"]),
+  theme: z.string().trim().min(1).max(80),
+  lang: z.string().trim().min(2).max(20),
 });
