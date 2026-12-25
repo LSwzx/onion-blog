@@ -5,7 +5,6 @@
 **在线地址**
 
 - 博客：<https://lswzx.github.io/onion-blog/>
-- 管理后台 GitHub App：`onion-blog-admin-lswzx`（仅安装到 `LSwzx/onion-blog`）
 
 ## 功能
 
