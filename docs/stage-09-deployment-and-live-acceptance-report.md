@@ -18,9 +18,10 @@
 | 真实管理员 OAuth | **成功**；已进入活后台并加载真实仓库数据 | Edge 现有 GitHub 会话；`/api/health` 返回 `oauthConfigured:true` |
 | 真实 Worker 写入 | 已创建 `system-audit` 分支并写入 `auth.login success` 事件 | 第 3.3 节；audit branch head `006e2d0f22c42a6ac7c56c17b3763b732e830c5c` |
 | Giscus | App 已安装；`enabled:true`；本机与线上匿名加载已验证 | 第 4 节；尚无登录后发表评论验证 |
-| 未做真实线上内容提交/上传 | **未执行** | 避免为验收向真实 main 写入测试内容；本机 mock GitHub E2E 已覆盖写入/上传/回收站流程 |
+| 真实线上配置保存 | **成功**：所有者通过线上后台保存 `profile` 与 `homepage` 配置 | 真实提交 `eaf7830`、`73ab93f`；对应 Pages workflow runs `51784957371`、`51785491576` 均成功 |
+| 真实线上文章/项目/图片上传 | **未执行** | 仍由本机 mock GitHub E2E 覆盖；没有向真实 main 写入测试内容或测试图片 |
 
-公开站与管理后台均已真实在线；**不把未执行的 Pages 失败回退、真实线上写入/上传与 Giscus 发表评论标为已验证**。
+公开站与管理后台均已真实在线，并已完成真实线上配置保存；**不把未执行的 Pages 失败回退、真实线上文章/项目/图片上传与 Giscus 发表评论标为已验证**。
 
 ## 2. GitHub Pages
 
@@ -128,6 +129,16 @@ GitHub Pages 通过 `gh api -X POST repos/LSwzx/onion-blog/pages -f build_type=w
 
 **线上检查发现并修复的缺陷：** Worker 的错误响应之前没有显式设置 `content-type`，Cloudflare 返回 `text/plain;charset=UTF-8`。已在 `backend/src/http.ts` 的 `errorResponse` 增加 `content-type: application/json; charset=utf-8`；`pnpm check:backend`、`pnpm test:backend` 通过，重新 deploy 后实测 `/api/me` 返回 `401 application/json; charset=utf-8 no-store`。
 
+### 3.5 真实线上配置保存与构建状态修复
+
+- 所有者已通过线上管理后台实际保存两次配置：
+  - `eaf7830`：`config: update profile settings`，Pages workflow `51784957371` 成功；
+  - `73ab93f`：`config: update homepage settings`，Pages workflow `51785491576` 成功。
+- 两次保存均由真实 Worker 使用 GitHub App 用户令牌、真实 GitHub Git Data API 与 `force:false` 提交到 `main`，说明线上读取与配置写入链路有效。
+- 首次保存后，后台顶部曾显示“尚未发现关联的 GitHub Actions 运行（可能尚未配置部署工作流）”。核查表明提交后 GitHub Actions 运行创建有约 3 秒延迟，而 `BuildStatusBanner` 把单次 `no-workflow` 查询当成了终态，导致停止轮询；实际两次提交的 workflow 均成功。
+- 修复：`admin/src/components/BuildStatusBanner.tsx` 的终态集合移除 `no-workflow`，在尝试预算内继续轮询直到运行出现或成功/失败/取消；Worker 的无运行文案改为“可能仍在排队或尚未配置部署工作流”。mock GitHub 也改为首次查询返回空、下一次才出现运行，以覆盖此竞态。
+- 修复后 `pnpm test:phase6-7` 的迟延工作流场景 27 个检查点全部通过；已构建并重新部署 Worker（新版本 `a8eca22a-44b4-4f4e-90df-9a4e7dd7b610`），线上 `/admin/` 已引用新 bundle `index-D13rYgsw.js`。
+
 ## 4. Giscus 与评论
 
 - GitHub Discussions 与 Giscus GitHub App 均已启用。`giscus.app/api/discussions` 探查由 403 `giscus is not installed on this repository` 变为 404 `Discussion not found`（App 已可访问仓库，只是尚无 Discussion）。
@@ -161,7 +172,7 @@ GitHub Pages 通过 `gh api -X POST repos/LSwzx/onion-blog/pages -f build_type=w
 
 ## 6. 尚未验证 / 非阻断验证缺口
 
-1. **真实线上内容写入/上传尚未执行**：为避免为验收向真实 main 写入测试内容，未通过线上后台保存文章、项目、配置或上传文件。真实 Worker→GitHub 写入已由 `system-audit` 分支创建/更新证明；本地 mock GitHub E2E 覆盖了内容提交、回收站、上传、幂等与冲突。
+1. **真实线上文章/项目/图片写入尚未执行**：线上已实际保存两次配置（见 3.5），但未通过线上后台保存测试文章、项目或上传真实图片。真实 Worker→GitHub 写入已由 `system-audit` 分支与两次线上配置提交证明；本地 mock GitHub E2E 覆盖了文章、项目、回收站、上传、幂等与冲突。
 2. **Pages 失败回退未实测**：未用真实失败构建证明旧 Pages 版本保留；这是原阶段九验收项之一，不能宣称已验证。
 3. **Giscus 发表评论未验证**：匿名和 iframe 登录入口已实测，但没有登录 GitHub 后发表/删除评论或创建 Discussion。
 4. **Worker Free 实测资源预算未测**：真实 5MB 上传、最坏 SVG 清理、大仓库读取的 CPU/内存/子请求限制未在 Cloudflare 实测；仍保留前阶段的限制说明。
@@ -186,6 +197,7 @@ GitHub Pages 通过 `gh api -X POST repos/LSwzx/onion-blog/pages -f build_type=w
 | 真实 `/auth/login` → GitHub authorize → callback | 成功；进入线上后台并加载真实仓库数据 |
 | `system-audit` 分支 | 存在；含 `auth.login success` JSONL 事件 |
 | 线上 Giscus 匿名加载 | 成功；未登录、未发表评论 |
-| 真实线上内容提交/上传、Pages 失败回退 | 未执行（见第 6 节） |
+| 真实线上配置保存 | 成功：`eaf7830` + `73ab93f`，Pages runs 成功 |
+| 真实线上文章/项目/图片写入、Pages 失败回退 | 未执行（见第 6 节） |
 
 实现与文档更新会随本次上线记录再提交推送；`README.md` 和 `docs/stage-03-system-architecture.md` 已同步上线地址、OAuth 与 Giscus 状态。

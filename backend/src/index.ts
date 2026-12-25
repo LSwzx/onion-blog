@@ -1037,7 +1037,7 @@ async function getBuildStatus(github: GitHubClient, commitSha: string): Promise<
   if (runs.length === 0) {
     return {
       state: "no-workflow",
-      label: "尚未发现关联的 GitHub Actions 运行（可能尚未配置部署工作流）",
+      label: "尚未发现关联的 GitHub Actions 运行（可能仍在排队或尚未配置部署工作流）",
       commitSha,
       checkedAt,
     };

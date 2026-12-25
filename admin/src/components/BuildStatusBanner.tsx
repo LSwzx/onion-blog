@@ -4,7 +4,10 @@ import { apiRequest, ApiError } from "../api";
 import type { CommitEvent } from "../types";
 import { Glyph, shortSha } from "./UI";
 
-const TERMINAL = new Set(["success", "failure", "cancelled", "no-workflow"]);
+// A commit can take a few seconds to create its workflow run. An empty
+// /actions/runs result right after the commit is therefore not final; keep
+// polling until a run appears or the bounded attempt budget is exhausted.
+const TERMINAL = new Set(["success", "failure", "cancelled"]);
 
 export function BuildStatusBanner({ event, onClose }: { event: CommitEvent; onClose: () => void }) {
   const [status, setStatus] = useState<BuildStatusResult | null>(null);

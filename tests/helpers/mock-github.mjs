@@ -70,6 +70,7 @@ export async function createMockGitHub({ repoRoot, user = { id: 1001, login: "on
       conclusion: null,
       html_url: `https://github.example.invalid/actions/runs/${id}`,
       polls: 0,
+      discoveryPolls: 0,
       autoSuccess: true,
     };
     const list = runsByHead.get(commitSha) ?? [];
@@ -328,7 +329,17 @@ export async function createMockGitHub({ repoRoot, user = { id: 1001, login: "on
       if (suffix === "/actions/runs") {
         const headSha = url.searchParams.get("head_sha") ?? "";
         const list = runsByHead.get(headSha) ?? [];
-        const runs = list.map((run) => {
+        // The first query after a commit returns no runs, like a real
+        // workflow that has not appeared in the API yet. The client must not
+        // treat that single empty result as final.
+        const visible = list.filter((run) => {
+          if (run.discoveryPolls < 1) {
+            run.discoveryPolls += 1;
+            return false;
+          }
+          return true;
+        });
+        const runs = visible.map((run) => {
           if (run.status === "in_progress" && run.autoSuccess) {
             if (run.polls >= 1) {
               run.status = "completed";
