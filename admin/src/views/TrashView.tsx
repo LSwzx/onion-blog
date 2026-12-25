@@ -103,7 +103,7 @@ export function TrashView({ snapshot, refresh, onCommitted, navigate }: ViewProp
 
       {notice && <Notice tone={notice.tone} onClose={() => setNotice(null)}>{notice.text}</Notice>}
       <Notice tone="info">
-        这里的操作都是 GitHub main 上的普通提交。即使“永久删除”，Git 历史、提交对象与旧版本中仍可能保留原内容；系统不承诺抹除历史。
+         这里的操作都会先保存到待审核 PR，由你在 GitHub 手动合并后才进入 main。即使“永久删除”，Git 历史、提交对象与旧版本中仍可能保留原内容；系统不承诺抹除历史。
       </Notice>
 
       {snapshot.trash.length === 0 ? (

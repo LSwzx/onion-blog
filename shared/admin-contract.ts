@@ -141,6 +141,12 @@ export interface AdminConfigFile {
   data: JsonValue;
 }
 
+export interface PendingReview {
+  branch: string;
+  pullRequestNumber: number | null;
+  pullRequestUrl: string | null;
+}
+
 export interface AdminSnapshot {
   head: string;
   branch: string;
@@ -152,6 +158,7 @@ export interface AdminSnapshot {
   friends: FriendsData;
   navigation: NavigationData;
   trash: TrashRecord[];
+  pendingReview?: PendingReview;
 }
 
 export interface AdminUser {
@@ -175,6 +182,7 @@ export interface OperationSuccess {
   message: string;
   changes: string[];
   auditQueued: boolean;
+  pendingReview?: PendingReview;
 }
 
 export interface OperationPreview {
@@ -233,6 +241,7 @@ export interface UploadResult {
   message: string;
   auditQueued: boolean;
   operationId: string;
+  pendingReview?: PendingReview;
 }
 
 export interface BuildStatusResult {

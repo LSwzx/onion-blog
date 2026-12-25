@@ -35,10 +35,12 @@ export async function createMockGitHub({ repoRoot, user = { id: 1001, login: "on
   const oauthCodes = new Map();
   const tokens = new Map();
   const runsByHead = new Map();
+  const pullRequests = new Map();
   let currentUser = { ...user };
   let treeCounter = 0;
   let commitCounter = 0;
   let runCounter = 0;
+  let pullRequestCounter = 1;
   let server;
 
   function storeBlob(buffer) {
@@ -88,10 +90,50 @@ export async function createMockGitHub({ repoRoot, user = { id: 1001, login: "on
       message,
       parents: parentSha ? [{ sha: parentSha }] : [],
     });
-    if (message.includes("content: publish article")) {
-      createRun(sha);
-    }
     return sha;
+  }
+
+  function pullRequestJson(pullRequest) {
+    return {
+      number: pullRequest.number,
+      state: pullRequest.state,
+      merged_at: pullRequest.merged_at,
+      html_url: pullRequest.html_url,
+      title: pullRequest.title,
+      body: pullRequest.body,
+      head: {
+        ref: pullRequest.headRef,
+        sha: branches.get(pullRequest.headRef) ?? pullRequest.headSha,
+      },
+      base: { ref: pullRequest.baseRef },
+      merge_commit_sha: pullRequest.mergeCommitSha,
+    };
+  }
+
+  function mergePullRequest(pullRequest) {
+    if (pullRequest.state !== "open") {
+      throw new Error(`mock pull request #${pullRequest.number} is not open`);
+    }
+    const headSha = branches.get(pullRequest.headRef);
+    if (!headSha) {
+      throw new Error(`mock review branch ${pullRequest.headRef} is missing`);
+    }
+    const headCommit = commits.get(headSha);
+    const mainSha = branches.get("main");
+    const headTree = trees.get(headCommit.tree.sha);
+    const treeSha = storeTree(new Map(headTree));
+    const mergeCommitSha = createCommit(
+      treeSha,
+      mainSha,
+      `Merge pull request #${pullRequest.number} from ${pullRequest.headRef}\n\n${pullRequest.title}`,
+    );
+    branches.set("main", mergeCommitSha);
+    pullRequest.state = "closed";
+    pullRequest.merged_at = new Date().toISOString();
+    pullRequest.headSha = headSha;
+    pullRequest.mergeCommitSha = mergeCommitSha;
+    createRun(mergeCommitSha);
+    return { pullRequest: pullRequestJson(pullRequest), mergeCommitSha };
   }
 
   async function walk(directory, baseDirectory = directory) {
@@ -326,6 +368,20 @@ export async function createMockGitHub({ repoRoot, user = { id: 1001, login: "on
         return;
       }
 
+      if (suffix === "/pulls") {
+        const state = url.searchParams.get("state") ?? "open";
+        const headFilter = url.searchParams.get("head") ?? "";
+        const baseFilter = url.searchParams.get("base") ?? "";
+        const matches = [...pullRequests.values()].filter((pullRequest) => {
+          if (state !== "all" && pullRequest.state !== state) return false;
+          if (headFilter && headFilter !== `LSwzx:${pullRequest.headRef}`) return false;
+          if (baseFilter && baseFilter !== pullRequest.baseRef) return false;
+          return true;
+        });
+        json(response, 200, matches.map(pullRequestJson));
+        return;
+      }
+
       if (suffix === "/actions/runs") {
         const headSha = url.searchParams.get("head_sha") ?? "";
         const list = runsByHead.get(headSha) ?? [];
@@ -426,6 +482,49 @@ export async function createMockGitHub({ repoRoot, user = { id: 1001, login: "on
       return;
     }
 
+    if (request.method === "POST" && suffix === "/pulls") {
+      const body = JSON.parse((await readBody(request)).toString("utf8"));
+      const headRef = String(body.head ?? "");
+      const baseRef = String(body.base ?? "");
+      if (!branches.has(headRef) || !branches.has(baseRef) || headRef === baseRef) {
+        json(response, 422, { message: "No commits between base and head" });
+        return;
+      }
+      if ([...pullRequests.values()].some((item) => item.state === "open" && item.headRef === headRef)) {
+        json(response, 422, { message: "A pull request already exists for this head" });
+        return;
+      }
+      const number = pullRequestCounter;
+      pullRequestCounter += 1;
+      const pullRequest = {
+        number,
+        state: "open",
+        merged_at: null,
+        html_url: `https://github.example.invalid/LSwzx/onion-blog/pull/${number}`,
+        title: String(body.title ?? "mock pull request"),
+        body: String(body.body ?? ""),
+        headRef,
+        baseRef,
+        headSha: branches.get(headRef),
+        mergeCommitSha: null,
+      };
+      pullRequests.set(number, pullRequest);
+      json(response, 201, pullRequestJson(pullRequest));
+      return;
+    }
+
+    const deleteRefMatch = /^\/git\/refs\/heads\/(.+)$/.exec(suffix);
+    if (request.method === "DELETE" && deleteRefMatch) {
+      const branch = decodeURIComponent(deleteRefMatch[1]);
+      if (!branches.delete(branch)) {
+        json(response, 422, { message: "Reference does not exist" });
+        return;
+      }
+      response.writeHead(204, { "cache-control": "no-store" });
+      response.end();
+      return;
+    }
+
     const patchRefMatch = /^\/git\/refs\/heads\/(.+)$/.exec(suffix);
     if (request.method === "PATCH" && patchRefMatch) {
       const branch = decodeURIComponent(patchRefMatch[1]);
@@ -475,13 +574,30 @@ export async function createMockGitHub({ repoRoot, user = { id: 1001, login: "on
     getBranchHead(branch) {
       return branches.get(branch) ?? null;
     },
+    workspaceBranch() {
+      return branches.has("admin-pending") ? "admin-pending" : "main";
+    },
+    listPullRequests() {
+      return [...pullRequests.values()].map(pullRequestJson);
+    },
+    mergeOpenPullRequest() {
+      const open = [...pullRequests.values()].find(
+        (pullRequest) => pullRequest.state === "open" && pullRequest.headRef === "admin-pending",
+      );
+      if (!open) {
+        throw new Error("no open admin-pending pull request to merge");
+      }
+      return mergePullRequest(open);
+    },
     setUser(nextUser) {
       currentUser = { ...nextUser };
     },
     advanceMain(pathChanges, message) {
-      return commitFiles(pathChanges, message);
+      const sha = commitFiles(pathChanges, message);
+      createRun(sha);
+      return sha;
     },
-    fileAt(filePath, branch = "main", commitSha = null) {
+    fileAt(filePath, branch = this.workspaceBranch(), commitSha = null) {
       const head = commitSha ?? branches.get(branch);
       if (!head) return null;
       const commit = commits.get(head);
@@ -489,16 +605,16 @@ export async function createMockGitHub({ repoRoot, user = { id: 1001, login: "on
       const sha = map?.get(filePath);
       return sha ? (blobs.get(sha) ?? null) : null;
     },
-    fileText(filePath, branch = "main", commitSha = null) {
+    fileText(filePath, branch = this.workspaceBranch(), commitSha = null) {
       const bytes = this.fileAt(filePath, branch, commitSha);
       return bytes ? bytes.toString("utf8") : null;
     },
-    listFiles(branch = "main") {
+    listFiles(branch = this.workspaceBranch()) {
       const head = branches.get(branch);
       const commit = head ? commits.get(head) : null;
       return commit ? [...trees.get(commit.tree.sha).keys()] : [];
     },
-    listCommits(branch = "main", perPage = 50) {
+    listCommits(branch = this.workspaceBranch(), perPage = 50) {
       return listCommits(branch, perPage);
     },
     async close() {

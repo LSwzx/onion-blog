@@ -217,8 +217,8 @@ async function mapPool<T, R>(
   return results;
 }
 
-export async function loadSnapshot(github: GitHubClient): Promise<AdminSnapshot> {
-  const head = await github.getBranchHead();
+export async function loadSnapshot(github: GitHubClient, branch = github.branch): Promise<AdminSnapshot> {
+  const head = await github.getBranchHead(branch);
   const commit = await github.getCommit(head);
   const tree = await github.getTree(commit.tree.sha);
 
@@ -303,7 +303,7 @@ export async function loadSnapshot(github: GitHubClient): Promise<AdminSnapshot>
 
   return {
     head,
-    branch: github.branch,
+    branch,
     repository: github.repositoryPublicName,
     loadedAt: new Date().toISOString(),
     configs,

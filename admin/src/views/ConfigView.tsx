@@ -106,7 +106,7 @@ export function ConfigView({ snapshot, onCommitted }: ViewProps) {
     try {
       const result = await executeOperation(attempt.operation, attempt.message, attempt.key);
       setAttempt(null);
-      setNotice({ tone: "success", text: `已提交 ${result.commitSha.slice(0, 7)}：${result.message}` });
+      setNotice({ tone: "success", text: `已保存待审核 ${result.commitSha.slice(0, 7)}：${result.message}` });
       await onCommitted(result);
     } catch (caught) {
       const retryable = (caught as { retryable?: boolean }).retryable ?? false;
@@ -121,7 +121,7 @@ export function ConfigView({ snapshot, onCommitted }: ViewProps) {
       <PageHeader
         kicker="SYSTEM / 配置中心"
         title="站点配置"
-        description="逐个文件管理 config/*.json。保存前先进行 JSON 语法检查与服务端 Zod Schema 校验；无效配置不会写入仓库。"
+        description="逐个文件管理 config/*.json。保存前先进行 JSON 语法检查与服务端 Zod Schema 校验；保存只会生成待审核改动，由你在 GitHub 手动合并后才进入 main。"
       />
 
       {notice && <Notice tone={notice.tone} onClose={() => setNotice(null)}>{notice.text}</Notice>}
@@ -175,7 +175,7 @@ export function ConfigView({ snapshot, onCommitted }: ViewProps) {
             />
           </label>
           <p className="form-hint">
-            保存会直接修改 GitHub main 上的配置文件并触发部署。若 Schema 不接受某项值，此处会显示字段路径与原因，不会提交。
+             保存会先把配置改动写入待审核分支和 PR，不会立即修改 GitHub main 或触发线上部署。由你在 GitHub 手动合并后才会生效。若 Schema 不接受某项值，此处会显示字段路径与原因，不会提交。
           </p>
         </section>
       </div>
@@ -183,7 +183,7 @@ export function ConfigView({ snapshot, onCommitted }: ViewProps) {
       {attempt && (
         <Modal
           title={`确认保存“${selectedLabel}”配置？`}
-          description="配置已通过服务端校验。提交会直接写入 GitHub main并触发部署；请确认提交信息。"
+          description="配置已通过服务端校验。提交会写入待审核分支并更新 PR；你手动合并后才会更新 main 和线上站点。请确认提交信息。"
           onClose={() => !attempt.submitting && setAttempt(null)}
           footer={
             <>

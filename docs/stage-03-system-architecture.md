@@ -25,7 +25,7 @@
 1. 公开站点只有静态输出；访客页不包含任何后台 Secret、GitHub Token 或可写凭据。
 2. 草稿、回收站、未发布的修改不得进入页面、搜索记录、RSS、Sitemap；在构建入口过滤，而不是在 UI 隐藏。
 3. 没有服务端验证的后台操作不存在。隐藏按钮、前端路由守卫只用于体验，不是授权。
-4. 内容写入只走服务端 GitHub API；浏览器永远不持有 GitHub Token。发布默认不强制推送、不静默覆盖远端。
+4. 内容写入只走服务端 GitHub API；浏览器永远不持有 GitHub Token。管理后台保存先写 `admin-pending` 审核分支并创建/复用 PR，由所有者在 GitHub 手动合并后才进入 `main`；不强制推送、不静默覆盖远端。
 5. Git 是内容、配置、图片和审计的事实源；Cloudflare 只保存可以重建的安全运行态。
 6. 默认全部免费。任何 Paid 计划、超额付费、第三方付费服务或新增存储，都要先单独评估并告知费用。
 7. 数据格式校验失败时不发布；构建失败时保留上一个可用的 Pages 部署（第九阶段实测确认），不能靠静默回退掩盖错误。
@@ -249,7 +249,7 @@ cover: ""              # 可空，不强制配图
 
 ### 3.4.5 审计分支
 
-审计记录持久化到 `system-audit` 分支（由 Worker 首次写入时创建，内容示例 `audit/YYYY/MM/<day>.jsonl`），**不合并到 main、不触发 Pages 部署**。事件最小字段：`id`, `time` (UTC), `actorGitHubId`, `action`, `objectType`, `objectId`, `result`, `requestId`, `commitSha?`, `errorCode?`。禁止存 Token、Client Secret、Cookie、密码、完整请求体、非必要 IP/邮箱。审计事件公开可读（D1），所以字段最小化。
+审计记录默认持久化到独立的 `system-audit` 分支（由 Worker 首次写入时创建，内容示例 `audit/YYYY/MM/<day>.jsonl`），Worker 不把它合并进 `main`、不触发 Pages 部署。2026-12-25 所有者已通过 PR #1 手动把当时的审计快照合并进 `main` 一次；后续审计仍只追加到 `system-audit`，不要把审计分支当作内容审核 PR 合并。事件最小字段：`id`, `time` (UTC), `actorGitHubId`, `action`, `objectType`, `objectId`, `result`, `requestId`, `commitSha?`, `errorCode?`。禁止存 Token、Client Secret、Cookie、密码、完整请求体、非必要 IP/邮箱。审计事件公开可读（D1），所以字段最小化。
 
 成功/失败均记录；API 结果未知时记录“结果待确认”并在后续确认，不伪造成功。Worker 在 DO 中保留待发送 outbox，失败可重试；审计写入失败不会反向宣称内容写入失败。登录失败事件同样受 DO 限流，避免公网攻击无限制造审计提交。审计分支与 main 的并发由各自引用管理，不用强推。
 
@@ -411,13 +411,13 @@ API 统一返回：
 | 资源 | 职责 | 典型路由 |
 | --- | --- | --- |
 | 认证/会话 | 登录、回调、当前用户与 CSRF、退出 | `GET /auth/login`, `GET /auth/callback`, `GET /api/me`, `POST /auth/logout`；公开的 `GET /api/health` 只返回服务名与是否已配置 |
-| 内容读取 | 一次返回主分支的配置、文章（含草稿）、项目、友链、导航、回收站与 head，供后台渲染 | `GET /api/bootstrap` |
-| 校验 | 发布前统一验证并返回提交信息/摘要/变化路径，不写仓库 | `POST /api/validate` |
-| 发布/保存 | 一次原子提交；支持 `post.save`, `post.delete`, `project.save`, `project.delete`, `friends.save`, `navigation.save`, `config.save`, `trash.restore`, `trash.purge` | `POST /api/operations`（请求体 `{ operation, commitMessage? }`，`Idempotency-Key` 必填；重复键返回原结果） |
-| 上传 | 接收 JSON base64（不是 multipart）、验证签名/大小，SVG 服务端允许列表清理后以单独原子提交写入 `public/uploads/yyyy/mm/<hash>.<ext>` | `POST /api/uploads` |
-| 媒体预览 | 鉴权读取 `public/images` 或 `public/uploads` 中的图片并代理给后台预览，禁止路径穿越/未知扩展名 | `GET /api/media?path=/uploads/...` |
+| 内容读取 | 有审核分支时读取 `admin-pending`（否则 `main`）的配置、文章（含草稿）、项目、友链、导航、回收站与 head；响应可带 `pendingReview`（分支、PR 编号/链接）供后台渲染 | `GET /api/bootstrap` |
+| 校验 | 基于当前审核工作区统一验证并返回提交信息/摘要/变化路径，不写仓库 | `POST /api/validate` |
+| 发布/保存 | 一次原子提交写入审核工作区：没有 `admin-pending` 时创建分支，否则非强制 fast-forward 追加；随后创建/复用 PR。**不更新 `main`**。支持 `post.save`, `post.delete`, `project.save`, `project.delete`, `friends.save`, `navigation.save`, `config.save`, `trash.restore`, `trash.purge` | `POST /api/operations`（请求体 `{ operation, commitMessage? }`，`Idempotency-Key` 必填；重复键返回原结果；结果带 `pendingReview`） |
+| 上传 | 接收 JSON base64（不是 multipart）、验证签名/大小，SVG 服务端允许列表清理后提交到审核工作区 `public/uploads/yyyy/mm/<hash>.<ext>`，并创建/复用 PR | `POST /api/uploads` |
+| 媒体预览 | 鉴权读取审核工作区（否则 `main`）的 `public/images` 或 `public/uploads` 图片并代理给后台预览；合并前也能预览待审核图片。禁止路径穿越/未知扩展名 | `GET /api/media?path=/uploads/...` |
 | 回收站 | 软删/恢复/永久删除都通过 operation；返回统一操作结果 | `POST /api/operations`（`trash.restore` / `trash.purge`） |
-| 构建状态 | 按 commitSha 查询 GitHub Actions 运行；无工作流时如实返回 `no-workflow` | `GET /api/build-status?commitSha=<sha>` |
+| 构建状态 | 按 commitSha 查询 GitHub Actions 运行；无工作流时如实返回 `no-workflow`。待审核分支的提交不会触发 Pages 构建，后台改为显示 PR 横幅 | `GET /api/build-status?commitSha=<sha>` |
 | 审计 | 读取 `system-audit` 分支最近事件；不存在的分支返回空列表 | `GET /api/audit?limit=120` |
 
 管理员界面由 Worker Static Assets 在 `/admin/` 提供（`admin/dist` 构建产物），采用与公开站相同的设计令牌，页面与 API 同源。未发布的页面代码可公开被下载也无妨，因为页面内没有秘密，授权完全在 Worker API。Worker 对所有 HTML 响应附加 CSP、`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer` 等头部。
@@ -443,16 +443,17 @@ flowchart TB
   DeployPages --> Pages["GitHub Pages 生产<br/>lswzx.github.io/onion-blog/"]
   WorkerCI --> ProdWorker["Cloudflare Worker 生产<br/>*.workers.dev/admin"]
   ProdWorker --> DO["Durable Object"]
-  ProdWorker --> GitHub["GitHub API<br/>onion-blog / system-audit"]
+  Owner["仓库所有者"] -->|手动审核合并 PR| Main
+  ProdWorker -->|保存到 admin-pending + PR| GitHub["GitHub API<br/>onion-blog / admin-pending / system-audit"]
   ActionsRunner["（D3 备选）图片优化 workflow"] -.-> Main
 ```
 
 - **本地：** 公开站使用 `pnpm dev`（`/onion-blog/` base）、`pnpm check`、`pnpm build`、`pnpm preview`、`pnpm test`；后台/Worker 使用 `pnpm build:admin`、`pnpm check:admin`、`pnpm check:backend`、`pnpm test:backend`、`pnpm --dir backend dev`。`pnpm test:phase6-7` 会自动构建后台、启动本机模拟 GitHub/OAuth 和 `wrangler dev --local`，以 Chrome 真实浏览器验收；不需要云端凭据，但需要先安装 Chrome 和 workerd 构建批准。
 - **预览/生产静态：** 采用 GitHub Actions 自定义构建和 Pages artifact 部署；公开仓库标准 runner 免费，且自定义工作流不受“每小时 10 次构建”的软限制。构建成功后才 deploy；失败保留现有站点，具体行为阶段九验收。
-- **Worker：** `backend/wrangler.jsonc` 的 Worker + Static Assets + SQLite Durable Object 已通过 Wrangler OAuth 部署到 Cloudflare：<https://onion-blog-admin.simonwang2009.workers.dev>。已上传 `SESSION_ENCRYPTION_KEY` secret、配置数字 ID allowlist，并创建/安装登录用 GitHub App `onion-blog-admin-lswzx`、上传 Client ID/Secret；`/api/health` 为 `oauthConfigured:true`，真实管理员 GitHub OAuth 登录、后台读取与 `system-audit` 首条审计写入已实测。Workers Free 保持默认，未经批准不升 Paid、不启用按量付费产品。
+- **Worker：** `backend/wrangler.jsonc` 的 Worker + Static Assets + SQLite Durable Object 已通过 Wrangler OAuth 部署到 Cloudflare：<https://onion-blog-admin.simonwang2009.workers.dev>。已上传 `SESSION_ENCRYPTION_KEY` secret、配置数字 ID allowlist，并创建/安装登录用 GitHub App `onion-blog-admin-lswzx`、上传 Client ID/Secret；`/api/health` 为 `oauthConfigured:true`，真实管理员 GitHub OAuth 登录、后台读取与 `system-audit` 首条审计写入已实测。**阶段十起 Worker 的内容保存/上传只写 `admin-pending` 分支并创建 PR，不更新 `main`；所有者在 GitHub 手动合并 PR 后才部署线上。** Workers Free 保持默认，未经批准不升 Paid、不启用按量付费产品。
 - **域名：** 第一版用 `lswzx.github.io/onion-blog/` 和 `*.workers.dev`；自定义域仅作为后续可选步骤，不改代码中的根路径假设。将来如把 Pages 与 API 都用同一可注册域，能简化后台同源迁移，但当前 D4-B 不依赖它。
 - **Secrets 清单（Worker）：** `GITHUB_APP_CLIENT_ID`、`GITHUB_APP_CLIENT_SECRET`、`SESSION_ENCRYPTION_KEY`（base64 编码的 32 字节 AES 密钥）均已上传为 Worker secrets。`ADMIN_GITHUB_IDS` 当前放在 `wrangler.jsonc` 的非敏感变量中（数字 ID 不是密钥）；其他变量包括 `GITHUB_REPOSITORY`、`GITHUB_BRANCH`、`AUDIT_BRANCH`、`GITHUB_OAUTH_BASE`、`GITHUB_API_BASE`、`SESSION_TTL_SECONDS`、`COOKIE_SECURE`。本地使用 `backend/.dev.vars`（已忽略），模板见 `.dev.vars.example`；凭据只在忽略文件、Worker secrets 与本机 Wrangler OAuth 存储中，不入库、不写日志。
-- **GitHub App 权限：** 安装目标仅限本仓库；Contents: Read and write；Actions: Read（读取工作流状态）；Metadata 只读随附。若使用审核分支需要 Contents 写，仍由同一权限覆盖。不开 Workflows 写权限，Worker 路径校验拒绝 `.github/**`。
+- **GitHub App 权限：** 安装目标仅限本仓库；Contents: Read and write（写 `admin-pending` 审核分支、上传）；**Pull requests: Read and write**（创建/查找审核 PR）；Actions: Read（读取工作流状态）；Metadata 只读随附。不开 Workflows 写权限，Worker 路径校验拒绝 `.github/**`。所有者在 installation `197331024` 已接受新增的 Pull requests 权限。
 - **费用：** 静态托管与公开仓 Actions 免费；Workers Free + DO Free 额度见阶段一/二报告，超限是报错/限流而不是自动扣费。KV 不用于关键会话。域名费用（若未来使用）不是当前支出。
 
 ## 3.10 安全与隐私要点
@@ -462,7 +463,7 @@ flowchart TB
 | OAuth CSRF、code 重放、登录 CSRF | state + PKCE S256、一次性/短 TTL、回调绑定、同源 Cookie、Origin 检查 |
 | Token 泄漏到前端/日志/Git | Token 仅服务端加密存储；日志脱敏；不写 Authorization；页面/构建不接收敏感环境变量；secret scanning 后续阶段启用 |
 | 会话固定/重放/退出不失效 | 登录轮换随机 SID、Hash 后存储、DO 强一致吊销、Cookie 生命周期控制、退出删除服务端会话 |
-| 未授权写入 | allowlist 数字 GitHub ID；每次写重新校验会话+身份；GitHub 服务端权限再验证；前端隐藏不是控制 |
+| 未授权写入 | allowlist 数字 GitHub ID；每次写重新校验会话+身份；GitHub 服务端权限再验证；前端隐藏不是控制。后台只写 `admin-pending` 并开 PR，`main` 只能由所有者在 GitHub 手动合并审核 PR 后改变 |
 | CSRF/跨站读取 | 同源后台 + SameSite Lax/Strict + Origin/CSRF token；CORS 精确白名单；不开放通配凭据 |
 | 路径穿越/覆盖敏感文件 | 统一路径规范化与允许前缀；拒绝 `..`、编码/斜杠绕过、`.git`、`.github/workflows`；白名单模块路径；项目/文章 ID 约束 |
 | 恶意 Markdown/HTML XSS | 公开站 Markdown 的原始 HTML 节点在构建时剥离，代码高亮类受控；管理后台 Markdown 预览用 `marked` + DOMPurify 清理；后台 HTML 响应已配置 CSP，图片仅经同源鉴权代理预览 |
@@ -483,7 +484,7 @@ flowchart TB
 | 浏览器 E2E | 主题三态与持久化、系统跟随、减少动态、键盘、窄屏无溢出、基础路由；阶段四已有子集 |
 | 部署/安全 | 实际操作 Pages、Worker、OAuth；Token 泄漏检查、CSP/响应头、上传类型、GitHub 限流与冲突恢复（阶段九） |
 
-阶段六/七已运行 `pnpm test:backend`（图片/操作单测）与 `pnpm test:phase6-7`（27 个本机浏览器/Worker 集成检查）；阶段八已运行 `pnpm test`（29 个单测）与 `pnpm test:phase8`（21 个构建/浏览器/懒加载检查）。真实云端 OAuth、Workers Free CPU/内存与 GitHub 限流仍需部署后实测；阶段四/五的自动化只声称覆盖各自基础能力，不能代替后续验收。
+阶段六/七已运行 `pnpm test:backend`（12 个图片/操作单测）与 `pnpm test:phase6-7`（30 个本机浏览器/Worker 集成检查，含审核分支、PR 创建、人工合并模拟与刷新清理）；阶段八已运行 `pnpm test`（29 个单测）与 `pnpm test:phase8`（21 个构建/浏览器/懒加载检查）。真实线上已创建并验证测试 PR #2（关闭未合并）；真实 PR 合并后的清理路径仍由本机模拟覆盖。Workers Free CPU/内存与 GitHub 限流仍需真实实测；阶段四/五的自动化只声称覆盖各自基础能力，不能代替后续验收。
 
 ## 3.12 已知风险与后续入口
 
@@ -492,6 +493,6 @@ flowchart TB
 3. **D3 的浏览器优化已有本机原型，但真实 Workers Free 限制未实测**：浏览器用 Canvas 将 JPG/PNG/静态 WebP 转成体积更小的 WebP（最大边 2400px，质量 0.82）；GIF/动画 WebP 保留原字节；SVG 由服务端清理。本机验收用约 1.7MB 的 PNG 生成约 27KB 的 WebP。5MB 原始文件、最坏 SVG、CPU 10ms/内存和真实 Workers Free 限制尚未在 Cloudflare 实测；若不合格，再走预定的 GitHub Actions 异步优化路线，不启用付费。
 4. **搜索索引规模**：阶段五选用 MiniSearch 结构化索引并通过样例与中文/跨模块验收；当文章正文继续增长时，需要评估分片/延迟加载以控制首包体积。当前没有第三方搜索服务。
 5. **真实个人资料和内容未提供**：目前所有昵称以外资料为明确占位；不得在阶段五/八编造经历、能力或项目。
-6. **部署、OAuth 与 Giscus 状态**：GitHub Pages 与 Cloudflare Worker 已真实部署；Giscus App 已安装并与公开评论开关一起上线（匿名加载已实测）。**Worker 登录用的 GitHub App 尚未创建/配置 Client ID/Secret，因此管理员真实 OAuth 登录与线上内容写入尚未验收。** 另有 Pages 构建失败保留旧版本、Worker Free 实测 CPU/内存/子请求、真实上传与审计分支写入等阶段九验证仍待完成。阶段八的 RSS、Sitemap、robots、完整 SEO、隐私说明与 Giscus 启用路径已在本机及公开站验证。
+6. **部署、OAuth、Giscus 与审核闸门状态**：GitHub Pages 与 Cloudflare Worker 已真实部署；Giscus App 已安装并与公开评论开关一起上线（匿名加载已实测）；Worker 登录用 GitHub App `onion-blog-admin-lswzx` 已创建/安装，OAuth、allowlist、Secrets 与后台读取均已实测。阶段十已启用 `admin-pending` 审核 PR 流程（真实测试 PR #2 只进审核分支，`main` 与 theme 配置未变；测试 PR 已关闭未合并）。所有者已通过 PR #1 把一次审计快照合并进 `main`，另三条配置提交已在 `main`。仍未实测：真实线上 PR 合并后的真实清理、真实文章/项目/图片合并上线、Pages 构建失败保留旧版本、Workers Free CPU/内存/子请求。阶段八的 RSS、Sitemap、robots、完整 SEO、隐私说明与 Giscus 启用路径已在本机及公开站验证。
 
-阶段六/七/八已完成本机实现与验收；阶段九已完成 Pages/Worker 部署、登录用 GitHub App 创建/安装/Secrets、真实管理员 OAuth 登录与公开站线上验收。真实线上内容写入/上传、Pages 失败回退与 Workers Free 资源极限仍留作后续验证缺口（见阶段九报告）。
+阶段六/七/八已完成本机实现与验收；阶段九已完成 Pages/Worker 部署、登录用 GitHub App 创建/安装/Secrets、真实管理员 OAuth 登录与公开站线上验收；阶段十已完成管理后台人工审核闸门与真实审核 PR 创建验证。真实线上合并后的清理、内容/图片合并上线、Pages 失败回退与 Workers Free 资源极限仍留作后续验证缺口（见阶段九、十报告）。

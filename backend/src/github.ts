@@ -56,6 +56,16 @@ export interface GitHubResponse<T> {
   headers: Headers;
 }
 
+export interface PullRequestSummary {
+  number: number;
+  state: "open" | "closed";
+  merged_at: string | null;
+  html_url: string;
+  title: string;
+  head: { ref: string; sha: string };
+  base: { ref: string };
+}
+
 export interface GitHubOptions {
   token: string;
   repository: string;
@@ -97,6 +107,15 @@ export class GitHubClient {
     return this.repository;
   }
 
+  withBranch(branch: string): GitHubClient {
+    return new GitHubClient({
+      token: this.token,
+      repository: this.repository,
+      apiBase: this.apiBase,
+      branch,
+    });
+  }
+
   private async request<T>(
     method: string,
     path: string,
@@ -130,6 +149,9 @@ export class GitHubClient {
       }
 
       if (response.ok) {
+        if (response.status === 204) {
+          return { status: response.status, data: undefined as T, headers: response.headers };
+        }
         const data = (await response.json()) as T;
         return { status: response.status, data, headers: response.headers };
       }
@@ -273,6 +295,35 @@ export class GitHubClient {
       this.repoPath("/git/refs"),
       { body: { ref: `refs/heads/${branch}`, sha } },
     );
+  }
+
+  async deleteBranchRef(branch: string): Promise<void> {
+    await this.request("DELETE", this.repoPath(this.branchPath("/git/refs/heads/", branch)));
+  }
+
+  async listPullRequestsForHead(branch: string): Promise<PullRequestSummary[]> {
+    const owner = this.repository.split("/")[0] ?? "";
+    const query = new URLSearchParams({
+      state: "all",
+      head: `${owner}:${branch}`,
+      base: this.branch,
+      per_page: "20",
+    });
+    return (
+      await this.request<PullRequestSummary[]>("GET", this.repoPath(`/pulls?${query.toString()}`))
+    ).data;
+  }
+
+  async createPullRequest(input: {
+    head: string;
+    title: string;
+    body: string;
+  }): Promise<PullRequestSummary> {
+    return (
+      await this.request<PullRequestSummary>("POST", this.repoPath("/pulls"), {
+        body: { ...input, base: this.branch },
+      })
+    ).data;
   }
 
   async listCommits(branch = this.branch, perPage = 20): Promise<Array<{ sha: string; message: string }>> {

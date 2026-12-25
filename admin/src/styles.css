@@ -538,6 +538,17 @@ code {
   background: var(--accent-soft);
 }
 
+.review-banner__action {
+  margin-top: 0.35rem;
+  font-weight: 700;
+}
+
+.review-banner__action a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
 .notice--success {
   border-color: var(--accent-line);
   background: var(--accent-soft);

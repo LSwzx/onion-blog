@@ -4,6 +4,8 @@
 - 状态：**核心上线完成**——GitHub Pages、Cloudflare Worker、Pages workflow、真实 GitHub App OAuth、Secrets、allowlist、Giscus 与线上管理员登录均已验证。
 - 仍保留的验证缺口见第 6 节；这些不是未完成的部署阻断项。
 
+> 后续变更（阶段十）：管理后台写入已改为 `admin-pending` 审核分支 + Pull Request，必须由所有者在 GitHub 手动合并后才进入 `main`。本报告中的历史“线上配置保存”是在阶段十之前直接提交到 `main` 的记录；当前写入合同见[阶段十报告](stage-10-admin-review-gate-report.md)。
+
 ## 1. 当前结果总览
 
 | 项目 | 状态 | 证据/地址 |

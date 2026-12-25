@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type {
   OperationPreview,
   OperationRequest,
@@ -130,6 +130,10 @@ export function PostEditor({
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const draftKey = `onion-admin:draft:post:${isNew ? "new" : existingPost?.id ?? "unknown"}`;
   const draftChecked = useRef(false);
+
+  useLayoutEffect(() => {
+    if (!dirty) setBaseHead(snapshot.head);
+  }, [dirty, snapshot.head]);
 
   useEffect(() => {
     if (!dirty) {
@@ -297,7 +301,7 @@ export function PostEditor({
       setBaseHead(result.newHead);
       clearDraft();
       setAttempt(null);
-      setNotice({ tone: "success", text: `已提交 ${result.commitSha.slice(0, 7)}：${result.message}` });
+      setNotice({ tone: "success", text: `已保存待审核 ${result.commitSha.slice(0, 7)}：${result.message}` });
       await onCommitted(result);
       if (isNew) {
         navigate(`posts/${savedId}`);
@@ -321,9 +325,9 @@ export function PostEditor({
 
   const published = form.status === "published";
   const actionHint = isNew
-    ? "新建文章默认保存为草稿；点击“发布文章”才会进入公开构建。"
+    ? "新建文章默认保存为草稿；发布改动会先进入待审核 PR，由你在 GitHub 合并后才会进入公开构建。"
     : published
-      ? "这是一篇已发布文章，保存修改会直接影响线上内容。"
+      ? "这是一篇已发布文章；保存修改只会更新待审核 PR，不会直接改动线上。"
       : "这是一篇草稿，发布前不会进入公开页面、搜索、RSS 或 Sitemap。";
 
   return (
@@ -375,7 +379,7 @@ export function PostEditor({
       )}
       {snapshot.head !== baseHead && (
         <Notice tone="error">
-          远端 main 已更新，当前编辑基于旧基线。你的内容仍保存在编辑器与本机草稿中；直接保存会被服务端以冲突拒绝。
+            工作区已更新，当前编辑基于旧基线。你的内容仍保存在编辑器与本机草稿中；直接保存会被服务端以冲突拒绝。
         </Notice>
       )}
 
@@ -538,8 +542,8 @@ export function PostEditor({
           }
           description={
             attempt.targetStatus === "published"
-              ? "确认后会直接提交到 GitHub main，并触发部署流程。发布前请检查预览与提交信息。"
-              : "草稿会写入 GitHub main；站点的公开构建不会包含它。"
+              ? "确认后会把发布改动写入待审核分支和 PR；由你在 GitHub 手动合并后才会更新 main 并触发部署。发布前请检查预览与提交信息。"
+              : "草稿会写入待审核分支和 PR；公开站点只有在你手动合并后才会变化，已发布内容不受影响。"
           }
           width="38rem"
           onClose={() => !attempt.submitting && setAttempt(null)}

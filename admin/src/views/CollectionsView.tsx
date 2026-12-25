@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 import type {
   FriendsData,
   FriendGroup,
@@ -59,6 +59,9 @@ export function CollectionsView({
   const [validating, setValidating] = useState(false);
 
   const dirty = useMemo(() => JSON.stringify(data) !== savedJson, [data, savedJson]);
+  useLayoutEffect(() => {
+    if (!dirty) setBaseHead(snapshot.head);
+  }, [dirty, snapshot.head]);
   const isFriends = kind === "friends";
   const title = isFriends ? "友链" : "导航";
   const description = isFriends
@@ -175,7 +178,7 @@ export function CollectionsView({
       setBaseHead(result.newHead);
       setSavedJson(JSON.stringify(data));
       setAttempt(null);
-      setNotice({ tone: "success", text: `已提交 ${result.commitSha.slice(0, 7)}：${result.message}` });
+      setNotice({ tone: "success", text: `已保存待审核 ${result.commitSha.slice(0, 7)}：${result.message}` });
     } catch (caught) {
       const retryable = (caught as { retryable?: boolean }).retryable ?? false;
       setAttempt((current) =>
@@ -202,7 +205,7 @@ export function CollectionsView({
 
       {notice && <Notice tone={notice.tone} onClose={() => setNotice(null)}>{notice.text}</Notice>}
       {snapshot.head !== baseHead && (
-        <Notice tone="error">远端 main 已更新，当前编辑基于旧基线。保存时会被服务端以冲突拒绝；请保留本地字段后刷新页面。</Notice>
+        <Notice tone="error">工作区已更新，当前编辑基于旧基线。保存时会被服务端以冲突拒绝；请保留本地字段后刷新页面。</Notice>
       )}
       {!isFriends && <Notice tone="info">导航链接只允许 http/https；关键词用逗号分隔，会在保存前自动去重。</Notice>}
 
@@ -353,7 +356,7 @@ export function CollectionsView({
       {attempt && (
         <Modal
           title={`确认保存${title}变更？`}
-          description="确认后会直接提交到 GitHub main。被移除的条目会先进入回收站；提交前可修改提交信息。"
+          description="确认后会把改动保存到待审核分支并更新 PR，由你在 GitHub 手动合并后才进入 main。被移除的条目会先进入回收站；提交前可修改提交信息。"
           width="38rem"
           onClose={() => !attempt.submitting && setAttempt(null)}
           footer={

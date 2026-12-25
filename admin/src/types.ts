@@ -1,9 +1,10 @@
-import type { AdminSnapshot, ConfigName, SessionInfo } from "../../shared/admin-contract";
+import type { AdminSnapshot, ConfigName, PendingReview, SessionInfo } from "../../shared/admin-contract";
 
 export interface CommitEvent {
   commitSha: string;
   newHead: string;
   message: string;
+  pendingReview?: PendingReview;
 }
 
 export interface ViewProps {

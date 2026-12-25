@@ -26,7 +26,7 @@ export function Dashboard({ snapshot, navigate }: ViewProps) {
       <PageHeader
         kicker="OVERVIEW / 概览"
         title="后台概览"
-        description="管理文章、项目、友链、导航与站点配置。每次写入都经过服务端校验，并以一次 Git 提交保存到 main。"
+        description="管理文章、项目、友链、导航与站点配置。每次写入都经过服务端校验，先保存为待审核 PR，由你在 GitHub 手动合并后才进入 main 并上线。"
       />
 
       <section className="stat-grid" aria-label="内容统计">
@@ -56,7 +56,7 @@ export function Dashboard({ snapshot, navigate }: ViewProps) {
             <div><dt>读取时间</dt><dd>{formatDateTime(snapshot.loadedAt)}</dd></div>
           </dl>
           <p className="panel__note">
-            编辑内容会在浏览器本地自动保存；只有确认提交才会写入仓库。发布后这里会显示 GitHub Actions 的构建状态。
+             编辑内容会在浏览器本地自动保存；确认提交只会写入待审核 PR，不会直接改动 main。合并后 GitHub Pages 才会部署新版本。
           </p>
         </section>
 

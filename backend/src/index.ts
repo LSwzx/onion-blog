@@ -6,6 +6,7 @@ import type {
   OperationPreview,
   OperationRequest,
   OperationSuccess,
+  PendingReview,
   SessionInfo,
   UploadRequest,
   UploadResult,
@@ -38,7 +39,13 @@ import {
 } from "./http";
 import { validateAndPrepareImage, imageUploadPath } from "./images";
 import { parseOperationRequest, prepareOperation } from "./operations";
-import { loadSnapshot, RepositoryDataError } from "./repository";
+import { RepositoryDataError } from "./repository";
+import {
+  PENDING_BRANCH,
+  ensureReviewPullRequest,
+  getActiveReview,
+  loadWorkspaceSnapshot,
+} from "./review";
 
 export { AdminState };
 
@@ -615,7 +622,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   }
   if (url.pathname === "/api/bootstrap" && request.method === "GET") {
     const auth = await requireAuth(request, env, state);
-    return jsonResponse(await loadSnapshot(auth.github));
+    return jsonResponse(await loadWorkspaceSnapshot(auth.github));
   }
   if (url.pathname === "/api/audit" && request.method === "GET") {
     const auth = await requireAuth(request, env, state);
@@ -640,7 +647,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     if (!UID.test(key)) {
       throw new HttpError(400, "IDEMPOTENCY_KEY_REQUIRED", "Idempotency-Key 不是有效的 UUID");
     }
-    const snapshot = await loadSnapshot(auth.github);
+    const snapshot = await loadWorkspaceSnapshot(auth.github);
     const prepared = prepareOperation(operation, snapshot, auth.userId, key);
     const preview: OperationPreview = {
       commitMessage: prepared.message,
@@ -703,6 +710,48 @@ function normalizeCommitMessage(input: unknown, fallback: string): string {
   return cleaned;
 }
 
+function commitTargetFor(snapshot: { branch: string }, github: GitHubClient): {
+  branch: string;
+  createBranch: boolean;
+} {
+  if (snapshot.branch === github.branch) {
+    return { branch: PENDING_BRANCH, createBranch: true };
+  }
+  return { branch: snapshot.branch, createBranch: false };
+}
+
+async function reviewAfterCommit(
+  github: GitHubClient,
+  branch: string,
+  message: string,
+): Promise<PendingReview> {
+  try {
+    const pullRequest = await ensureReviewPullRequest(github, stripOperationTrailer(message));
+    return {
+      branch,
+      pullRequestNumber: pullRequest.number,
+      pullRequestUrl: pullRequest.html_url,
+    };
+  } catch (error) {
+    // The commit is already safely on the review branch. Surface the pending
+    // branch even if opening/updating the PR is temporarily unavailable.
+    console.error(
+      "Review PR unavailable",
+      error instanceof GitHubError ? `${error.status}: ${error.apiMessage}` : "unknown",
+    );
+    return { branch, pullRequestNumber: null, pullRequestUrl: null };
+  }
+}
+
+async function pendingForBranch(
+  github: GitHubClient,
+  branch: string,
+): Promise<PendingReview | undefined> {
+  if (branch === github.branch) return undefined;
+  const review = await loadWorkspaceSnapshot(github);
+  return review.pendingReview ?? { branch, pullRequestNumber: null, pullRequestUrl: null };
+}
+
 async function handleOperation(
   request: Request,
   env: Env,
@@ -750,6 +799,7 @@ async function handleOperation(
     if (begin.state === "retry") {
       const recovered = await findRecoverableOperation(auth.github, key);
       if (recovered) {
+        const pendingReview = await pendingForBranch(auth.github, recovered.branch);
         result = {
           operationId: key,
           commitSha: recovered.commitSha,
@@ -757,6 +807,7 @@ async function handleOperation(
           message: recovered.message,
           changes: [],
           auditQueued: true,
+          ...(pendingReview ? { pendingReview } : {}),
         };
         await state.finishOperation(key, "succeeded", JSON.stringify(result), null, Date.now());
         owned = false;
@@ -779,7 +830,7 @@ async function handleOperation(
       }
     }
 
-    const snapshot = await loadSnapshot(auth.github);
+    const snapshot = await loadWorkspaceSnapshot(auth.github);
     const prepared = prepareOperation(operation, snapshot, auth.userId, key);
     preparedAudit = {
       action: prepared.auditAction,
@@ -787,13 +838,16 @@ async function handleOperation(
       objectId: prepared.objectId,
     };
     const message = normalizeCommitMessage(envelope.commitMessage, prepared.message);
+    const target = commitTargetFor(snapshot, auth.github);
     const commitSha = await commitPreparedChanges(
       auth.github,
       snapshot.head,
       prepared.changes,
       message,
       key,
+      target,
     );
+    const pendingReview = await reviewAfterCommit(auth.github, target.branch, message);
 
     result = {
       operationId: key,
@@ -802,6 +856,7 @@ async function handleOperation(
       message: stripOperationTrailer(message),
       changes: prepared.changes.map((change) => change.path),
       auditQueued: true,
+      pendingReview,
     };
     await state.finishOperation(key, "succeeded", JSON.stringify(result), null, Date.now());
     owned = false;
@@ -911,6 +966,7 @@ async function handleUpload(
     if (begin.state === "retry") {
       const recovered = await findRecoverableOperation(auth.github, key);
       if (recovered) {
+        const pendingReview = await pendingForBranch(auth.github, recovered.branch);
         const result: UploadResult = {
           url: destination.url,
           repositoryPath: destination.repositoryPath,
@@ -924,6 +980,7 @@ async function handleUpload(
           message: recovered.message,
           auditQueued: true,
           operationId: key,
+          ...(pendingReview ? { pendingReview } : {}),
         };
         await state.finishOperation(key, "succeeded", JSON.stringify(result), null, Date.now());
         owned = false;
@@ -946,9 +1003,13 @@ async function handleUpload(
       }
     }
 
-    const latestHead = await auth.github.getBranchHead();
+    const review = await getActiveReview(auth.github);
+    const target = review
+      ? { branch: review.branch, createBranch: false }
+      : { branch: PENDING_BRANCH, createBranch: true };
+    const latestHead = review?.head ?? (await auth.github.getBranchHead());
     if (latestHead !== upload.baseHead) {
-      throw new HttpError(409, "CONFLICT", "main 已更新，请重新加载后再上传图片。", {
+      throw new HttpError(409, "CONFLICT", "工作区已更新，请重新加载后再上传图片。", {
         retryable: false,
         details: [`remoteHead=${latestHead}`, `baseHead=${upload.baseHead}`],
       });
@@ -961,7 +1022,9 @@ async function handleUpload(
       [{ path: destination.repositoryPath, content: image.bytes }],
       message,
       key,
+      target,
     );
+    const pendingReview = await reviewAfterCommit(auth.github, target.branch, message);
     const result: UploadResult = {
       url: destination.url,
       repositoryPath: destination.repositoryPath,
@@ -975,6 +1038,7 @@ async function handleUpload(
       message,
       auditQueued: true,
       operationId: key,
+      pendingReview,
     };
     await state.finishOperation(key, "succeeded", JSON.stringify(result), null, Date.now());
     owned = false;
@@ -1114,7 +1178,8 @@ async function getMedia(github: GitHubClient, mediaPath: string): Promise<Respon
     throw new HttpError(415, "UNSUPPORTED_MEDIA", "不支持预览该文件类型");
   }
 
-  const head = await github.getBranchHead();
+  const review = await getActiveReview(github);
+  const head = review?.head ?? (await github.getBranchHead());
   const commit = await github.getCommit(head);
   const tree = await github.getTree(commit.tree.sha);
   const entry = tree.tree.find((candidate) => candidate.path === `public${mediaPath}`);

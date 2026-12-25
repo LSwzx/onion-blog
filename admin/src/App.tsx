@@ -8,6 +8,7 @@ import {
   setUnauthorizedHandler,
 } from "./api";
 import { BuildStatusBanner } from "./components/BuildStatusBanner";
+import { PendingReviewBanner } from "./components/PendingReviewBanner";
 import { EmptyState, Glyph, Notice, PageHeader, shortSha, type GlyphName } from "./components/UI";
 import { AuditView } from "./views/AuditView";
 import { CollectionsView } from "./views/CollectionsView";
@@ -161,7 +162,7 @@ export function App() {
   }, []);
 
   const onCommitted = useCallback(async (event: CommitEvent) => {
-    setLastCommit(event);
+    setLastCommit(event.pendingReview ? null : event);
     await refresh().catch(() => undefined);
   }, [refresh]);
 
@@ -248,7 +249,7 @@ export function App() {
 
         <div className="sidebar__foot">
           <p className="sidebar__repo">{session.repository}</p>
-          <p className="sidebar__branch">branch / {session.branch}</p>
+          <p className="sidebar__branch">branch / {snapshot?.branch ?? session.branch}</p>
           <p className="sidebar__repo">worker origin / 同源 Cookie</p>
         </div>
       </aside>
@@ -290,6 +291,7 @@ export function App() {
 
         <main className="content">
           {lastCommit && <BuildStatusBanner event={lastCommit} onClose={() => setLastCommit(null)} />}
+          {snapshot?.pendingReview && <PendingReviewBanner snapshot={snapshot} />}
           {bootError && <Notice tone="error" onClose={() => setBootError(null)}>{bootError}</Notice>}
 
           {!snapshot ? (
@@ -449,7 +451,7 @@ function LoginScreen({
         <div className="login-notes">
           <p><strong>只有服务端允许的账号</strong> 经过 GitHub OAuth 登录后能进入后台。</p>
           <p><strong>不开放注册、邀请或多人管理。</strong> 会话采用 HttpOnly Cookie，退出即失效。</p>
-          <p><strong>所有内容写入</strong> 都以短生命周期用户令牌在 Worker 中完成，发布前需要二次确认。</p>
+          <p><strong>所有内容写入</strong> 都以短生命周期用户令牌在 Worker 中完成；保存只生成待审核 PR，必须由你在 GitHub 手动合并后才会进入 main 并上线。</p>
         </div>
       </div>
       <div className="login-art" aria-hidden="true">

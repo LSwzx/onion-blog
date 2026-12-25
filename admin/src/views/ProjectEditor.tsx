@@ -162,7 +162,7 @@ export function ProjectEditor({
       const result = await executeOperation(attempt.operation, attempt.message, attempt.key);
       setBaseHead(result.newHead);
       setAttempt(null);
-      setNotice({ tone: "success", text: `已提交 ${result.commitSha.slice(0, 7)}：${result.message}` });
+      setNotice({ tone: "success", text: `已保存待审核 ${result.commitSha.slice(0, 7)}：${result.message}` });
       await onCommitted(result);
       if (isNew) {
         navigate(`projects/${form.id.trim()}`);
@@ -194,7 +194,7 @@ export function ProjectEditor({
 
       {notice && <Notice tone={notice.tone} onClose={() => setNotice(null)}>{notice.text}</Notice>}
       {snapshot.head !== baseHead && (
-        <Notice tone="error">远端 main 已更新，当前编辑基于旧基线。保存时会被服务端以冲突拒绝。</Notice>
+        <Notice tone="error">工作区已更新，当前编辑基于旧基线。保存时会被服务端以冲突拒绝。</Notice>
       )}
 
       <div className="editor-layout editor-layout--single">
@@ -300,7 +300,7 @@ export function ProjectEditor({
       {attempt && (
         <Modal
           title={isNew ? "确认创建这个项目？" : "确认保存项目修改？"}
-          description="提交会直接写入 GitHub main 并触发部署流程。请检查提交信息与变更路径。"
+          description="提交会写入待审核分支并更新 PR；由你在 GitHub 手动合并后才会更新 main 并触发部署。请检查提交信息与变更路径。"
           onClose={() => !attempt.submitting && setAttempt(null)}
           footer={
             <>

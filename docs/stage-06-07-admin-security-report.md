@@ -1,5 +1,7 @@
 # 阶段六/七：管理后台与安全后端开发报告
 
+> 后续变更（阶段十）：本文中的“每次写入以一次 Git Data API 提交写入 `main`”是阶段六/七及阶段九当时的设计。阶段十起管理后台改为写入 `admin-pending` 审核分支并创建/复用 Pull Request，只有所有者在 GitHub 手动合并后才更新 `main`；详见[阶段十报告](stage-10-admin-review-gate-report.md)。
+
 - 交付日期：2026-12-25
 - 范围：第六阶段（管理后台）+ 第七阶段（安全与后端服务）
 - 结果：**本机实现和本机自动化验收通过；尚未部署到 Cloudflare 或 GitHub Pages，真实 GitHub App/OAuth 未实机验证。**

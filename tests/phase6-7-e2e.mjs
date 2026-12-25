@@ -274,12 +274,12 @@ async function main() {
     await page.getByRole("button", { name: "发布文章" }).waitFor();
 
     const draftMarkdown = mock.fileText(`content/posts/${postSlug}.md`);
-    assert.ok(draftMarkdown, "draft Markdown should exist in mock main");
+    assert.ok(draftMarkdown, "draft Markdown should exist in the pending review branch");
     assert.match(draftMarkdown, /^---\n/);
     assert.match(draftMarkdown, /\nstatus: draft\n/);
     assert.match(draftMarkdown, /后台验收：安全发布/);
     assert.match(draftMarkdown, /自动保存与发布/);
-    let topCommit = mock.listCommits("main", 1)[0];
+    let topCommit = mock.listCommits(mock.workspaceBranch(), 1)[0];
     assert.match(topCommit.commit.message, /content: save draft "后台验收：安全发布"/);
     assert.match(topCommit.commit.message, /Onion-Operation: [0-9a-f-]{36}/i);
     assert.equal(await page.evaluate(() => localStorage.getItem("onion-admin:draft:post:new")), null);
@@ -288,6 +288,30 @@ async function main() {
       null,
     );
     pass("draft save creates one Git commit with a normalized Markdown file, trailer and cleared autosave");
+
+    assert.equal(mock.fileText(`content/posts/${postSlug}.md`, "main"), null, "draft must not touch main before review");
+    const draftReview = mock.listPullRequests().find((pullRequest) => pullRequest.state === "open");
+    assert.ok(draftReview, "console save must open a review pull request");
+    assert.equal(draftReview.head.ref, "admin-pending");
+    await page.getByText("待审核改动，尚未上线。").waitFor({ timeout: 15_000 });
+    assert.equal(
+      await page.getByRole("link", { name: new RegExp(`PR #${draftReview.number}`) }).getAttribute("href"),
+      draftReview.html_url,
+    );
+    pass("console saves land on admin-pending and open a PR while main stays unchanged");
+
+    // The mock simulates the owner clicking “Merge pull request” in GitHub.
+    const draftMerge = mock.mergeOpenPullRequest();
+    assert.match(mock.fileText(`content/posts/${postSlug}.md`, "main") ?? "", /后台验收：安全发布/);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "发布文章" }).waitFor({ timeout: 15_000 });
+    await page.getByText("待审核改动，尚未上线。").waitFor({ state: "detached", timeout: 15_000 });
+    const afterMergeSnapshot = await page.evaluate(async () => (await fetch("/api/bootstrap")).json());
+    assert.equal(afterMergeSnapshot.data.branch, "main");
+    assert.equal(afterMergeSnapshot.data.head, draftMerge.mergeCommitSha);
+    assert.equal(mock.getBranchHead("admin-pending"), null);
+    pass("owner merging the PR advances main, clears the pending state, and cleans up the review branch");
 
     // 5. Browser optimizes a raster in canvas and uploads validated WebP only.
     const gradientBase64 = await page.evaluate(() => {
@@ -355,17 +379,26 @@ async function main() {
     await page.screenshot({ path: path.join(evidenceDir, "post-publish-confirm.png"), fullPage: true });
     await dialog.getByRole("button", { name: "确认发布 / 保存" }).click();
     await dialog.waitFor({ state: "detached", timeout: 30_000 });
-    await page.getByText("GitHub Pages 部署工作流已完成").waitFor({ timeout: 25_000 });
+    await page.getByText("待审核改动，尚未上线。").waitFor({ timeout: 25_000 });
 
     const publishedMarkdown = mock.fileText(`content/posts/${postSlug}.md`);
     assert.ok(publishedMarkdown);
     assert.match(publishedMarkdown, /\nstatus: published\n/);
     assert.ok(publishedMarkdown.includes(uploadedPath), "published body should retain uploaded image path");
-    topCommit = mock.listCommits("main", 1)[0];
+    topCommit = mock.listCommits(mock.workspaceBranch(), 1)[0];
     assert.match(topCommit.commit.message, /^content: publish article "后台验收：安全发布" \[e2e\]/);
     assert.match(topCommit.commit.message, /Onion-Operation: [0-9a-f-]{36}/i);
+    assert.match(mock.fileText(`content/posts/${postSlug}.md`, "main") ?? "", /\nstatus: draft\n/);
     await page.screenshot({ path: path.join(evidenceDir, "post-published-editor.png"), fullPage: true });
-    pass("publish confirmation edits the commit message and UI polls GitHub Actions to success");
+    pass("publish confirmation edits the commit message and stages the publish on the review branch without touching main");
+
+    mock.mergeOpenPullRequest();
+    assert.match(mock.fileText(`content/posts/${postSlug}.md`, "main") ?? "", /\nstatus: published\n/);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    await page.getByText("待审核改动，尚未上线。").waitFor({ state: "detached", timeout: 15_000 });
+    assert.equal(mock.getBranchHead("admin-pending"), null);
+    pass("manually merged publish changes advance main and disappear from the pending-review banner");
 
     // 7. Project create -> trash -> restore -> trash -> permanent purge.
     const projectName = "E2E 示例项目";
@@ -398,7 +431,7 @@ async function main() {
     assert.equal(projectJson.hasDetailPage, true);
     assert.deepEqual(projectJson.techStack, ["Astro", "Playwright"]);
     assert.match(mock.fileText(`content/projects/details/${projectId}.md`) ?? "", /## 验收详情/);
-    topCommit = mock.listCommits("main", 1)[0];
+    topCommit = mock.listCommits(mock.workspaceBranch(), 1)[0];
     assert.match(topCommit.commit.message, /^project: create "E2E 示例项目"/);
     pass("project editor saves JSON and optional Markdown detail in one commit");
 
@@ -419,10 +452,10 @@ async function main() {
     assert.equal(mock.fileText(`content/projects/${projectId}.json`), null);
     assert.equal(mock.fileText(`content/projects/details/${projectId}.md`), null);
     const projectTrashPath = mock
-      .listFiles("main")
+      .listFiles(mock.workspaceBranch())
       .find((filePath) => filePath.startsWith("content/.trash/") && (mock.fileText(filePath) ?? "").includes(projectName));
     assert.ok(projectTrashPath, "soft delete should write a restorable trash record");
-    pass("project delete removes both files from main and creates a trash record");
+    pass("project delete removes both files from the working branch and creates a trash record");
 
     await page.goto("/admin/#/trash");
     await page.getByRole("heading", { name: "回收站", exact: true }).waitFor();
@@ -437,7 +470,7 @@ async function main() {
     await trashItem.waitFor({ state: "detached" });
     assert.ok(mock.fileText(`content/projects/${projectId}.json`));
     assert.match(mock.fileText(`content/projects/details/${projectId}.md`) ?? "", /## 验收详情/);
-    pass("trash restore puts the project JSON and detail Markdown back into main");
+    pass("trash restore puts the project JSON and detail Markdown back into the working branch");
 
     await page.goto("/admin/#/projects");
     await page.locator(".project-admin-card", { hasText: projectName }).waitFor();
@@ -466,7 +499,7 @@ async function main() {
     await dialog.waitFor({ state: "detached", timeout: 30_000 });
     await trashItem.waitFor({ state: "detached" });
     assert.equal(
-      mock.listFiles("main").some((filePath) => filePath.startsWith("content/.trash/") && (mock.fileText(filePath) ?? "").includes(projectName)),
+      mock.listFiles(mock.workspaceBranch()).some((filePath) => filePath.startsWith("content/.trash/") && (mock.fileText(filePath) ?? "").includes(projectName)),
       false,
     );
     assert.ok((mock.fileText("content/posts/admin-e2e-post.md") ?? "").includes("发布后再进入公开构建"));
@@ -493,7 +526,7 @@ async function main() {
     await page.getByRole("button", { name: "没有未保存的修改" }).waitFor({ timeout: 15_000 });
     const friendsAfter = JSON.parse(mock.fileText("content/friends.json"));
     assert.ok(friendsAfter.groups.some((group) => group.name === "E2E 友链组"));
-    topCommit = mock.listCommits("main", 1)[0];
+    topCommit = mock.listCommits(mock.workspaceBranch(), 1)[0];
     assert.match(topCommit.commit.message, /^friends: update links/);
     pass("friends editor adds a group and saves validated friends.json");
 
@@ -523,7 +556,7 @@ async function main() {
     await page.getByRole("button", { name: "没有未保存的修改" }).waitFor({ timeout: 15_000 });
     const navigationAfter = JSON.parse(mock.fileText("content/navigation.json"));
     assert.ok(navigationAfter.groups.some((group) => group.name === "E2E 导航分类"));
-    topCommit = mock.listCommits("main", 1)[0];
+    topCommit = mock.listCommits(mock.workspaceBranch(), 1)[0];
     assert.match(topCommit.commit.message, /^navigation: update sites/);
     pass("navigation editor adds a group and saves validated navigation.json");
 
@@ -559,7 +592,7 @@ async function main() {
     );
     const themeAfter = JSON.parse(mock.fileText("config/theme.json"));
     assert.deepEqual(themeAfter, { defaultMode: "dark", decorativeEffects: false });
-    topCommit = mock.listCommits("main", 1)[0];
+    topCommit = mock.listCommits(mock.workspaceBranch(), 1)[0];
     assert.match(topCommit.commit.message, /^config: update theme settings/);
     pass("config editor commits a validated theme config and reloads the new baseline");
 
@@ -650,7 +683,7 @@ async function main() {
     pass("a stale baseHead is rejected with 409 CONFLICT before any commit is prepared");
 
     const idempotencyKey = randomUUID();
-    const commitCountBeforeIdem = mock.listCommits("main", 100).length;
+    const commitCountBeforeIdem = mock.listCommits(mock.workspaceBranch(), 100).length;
     const idempotency = await page.evaluate(
       async ({ key, csrf }) => {
         const snapshotResponse = await fetch("/api/bootstrap");
@@ -699,10 +732,10 @@ async function main() {
     assert.equal(idempotency.replay.body.data.operationId, idempotencyKey);
     assert.equal(idempotency.mismatch.status, 409);
     assert.equal(idempotency.mismatch.body.error.code, "IDEMPOTENCY_KEY_REUSED");
-    const commitCountAfterIdem = mock.listCommits("main", 100).length;
+    const commitCountAfterIdem = mock.listCommits(mock.workspaceBranch(), 100).length;
     assert.equal(commitCountAfterIdem, commitCountBeforeIdem + 1);
     assert.ok(mock.fileText("content/posts/idempotency-e2e.md"));
-    topCommit = mock.listCommits("main", 1)[0];
+    topCommit = mock.listCommits(mock.workspaceBranch(), 1)[0];
     assert.match(topCommit.commit.message, /^content: save draft "幂等验收" \[idem\]/);
     pass("Idempotency-Key replay returns the original commit; reusing the key with different content is rejected");
 
