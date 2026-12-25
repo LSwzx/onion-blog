@@ -2,5 +2,5 @@
   "titleTemplate": "%s · Onion Blog",
   "defaultTitle": "Onion Blog｜个人技术博客与开发者作品集",
   "description": "Onion Blog 是一个个人技术博客与开发者作品集，用来记录技术实践、项目与思考。",
-  "twitterCard": "summary"
+  "twitterCard": "summary_large_image"
 }

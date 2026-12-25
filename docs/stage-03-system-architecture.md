@@ -17,7 +17,7 @@
 | D4 | 管理界面和 API **同源部署在 Worker 源**；公开博客仍在 GitHub Pages。 | 默认 `*.github.io` 与 `*.workers.dev` 跨站，HttpOnly 会话 Cookie 不可靠。后台是独立入口但同一套视觉与前端代码；从公开站链接到 Worker 管理地址。未来有自定义域名时可把入口迁移到自定义域，不改变 API 语义。 |
 | D5 | 使用 **GitHub App 用户授权**，走 GitHub OAuth 2.0 Web Flow。 | App 只安装到 `LSwzx/onion-blog`，权限按需设为 Contents 读写、Actions 只读（及必要的最小权限）；令牌为短期用户访问令牌。比 OAuth App 的粗粒度 repo scope 更小。仍以不可变 GitHub 数字用户 ID 做服务端 allowlist。 |
 | D6 | “永久删除”定义为 **从默认分支移除并由站点/搜索/RSS/Sitemap 清除**；不承诺抹除 Git 历史中的旧对象。 | 保持 Git 审计、可恢复性和协作安全。若要“历史也完全不可读”，必须在 D1 上改为私有内容仓，并单独设计历史清理；不在首版范围内。 |
-| D7 | 评论采用 Giscus，使用当前公开仓库的 Discussions；懒加载并更新隐私说明。 | 当前 Discussions 尚未开启，giscus App 尚未安装，属于阶段八的实际配置工作。访客登录评论属于 GitHub 第三方处理，隐私说明不能写“无任何第三方 Cookie”。 |
+| D7 | 评论采用 Giscus，使用当前公开仓库的 Discussions；懒加载并更新隐私说明。 | GitHub Discussions 已于 2026-12-25 开启，仓库/Announcements 分类 ID 已写入配置。Giscus GitHub App 仍未安装（giscus.app API 返回 `giscus is not installed on this repository`），因此评论保持 `enabled:false`。访客登录评论属于 GitHub 第三方处理，隐私说明不能写“无任何第三方 Cookie”。 |
 | D8 | 接受 GitHub Pages 项目站点子路径 `https://lswzx.github.io/onion-blog/`，所有站内 URL 通过统一 base 助手生成。 | 与免费项目站点一致；RSS 实际地址为 `/onion-blog/rss.xml`。以后改自定义域或用户站根目录时只改 `site.url` / `site.base` 及验证，不把根路径写死到组件里。 |
 
 ### 3.1.1 不变量（设计与实现都必须满足）
@@ -235,8 +235,8 @@ cover: ""              # 可空，不强制配图
 | `config/theme.json` | 默认主题偏好、装饰动效默认值 | 已实现；偏好以浏览器本地存储覆盖 |
 | `config/social.json` | 社交入口 | 已实现；目前只有已知 GitHub |
 | `config/footer.json` | 页脚标语 | 已实现 |
-| `config/seo.json` | 默认标题、描述模板、Twitter Card | 已实现基础 Meta；完整 SEO 验收在阶段八 |
-| `config/comments.json` | Giscus 仓库、分类、映射等 | 阶段八实现 |
+| `config/seo.json` | 默认标题、描述模板、Twitter Card | 阶段八完成：canonical、OG/Twitter 图片、文章元数据、JSON-LD 与 RSS/Sitemap 发现；当前 Twitter Card 为 `summary_large_image` |
+| `config/comments.json` | Giscus 仓库、分类、映射等 | 仓库/分类 ID 已填；Schema 要求启用时必须有完整 ID；Giscus App 未安装，`enabled:false` |
 
 所有 JSON 经共享 Zod Schema 解析；错误包含文件名、字段路径和中文原因。阶段四的构建期解析会在错误时直接终止构建、不生成新产物；不能把无效配置悄悄替换成默认值继续部署。“保留上一线上版本”依赖部署不替换旧版本，需在阶段九实测确认，当前尚未部署验证。
 
@@ -244,7 +244,7 @@ cover: ""              # 可空，不强制配图
 
 - D3 的浏览器预处理产物（或备选 Actions 产物）放在 `public/uploads/yyyy/mm/<content-hash>.<ext>`；文件名带内容哈希，便于缓存和发现重复上传。图片元数据（可选 alt、尺寸）在 Markdown/JSON 里引用；HTML 中必须有合理 alt。
 - 上传限制：单张 ≤ 5 MB；只允许 JPG、PNG、WebP、GIF、SVG。实际文件头/结构校验通过后才可写入。SVG 必须允许列表清理并验证不含脚本/事件属性/外部危险引用；GIF 保留动画帧。无法验证或无法安全处理的文件直接拒绝，不写入。
-- 回收站：`content/.trash/<module>/<uuid>/entry`（原始格式内容）与 `meta.json`（原路径、模块、id、删除时间、删除者数字 ID、版本/校验信息）。回收站不在任何内容 loader 的扫描范围内，不会进入构建。恢复 = 重新走正常写入并校验目标路径是否已被占用；永久删除 = 从当前分支移除，构建不再包含（D6 的历史语义）。
+- 回收站：阶段六/七实际实现为 `content/.trash/<operationId-derived-id>.json`，记录 kind/module、标题、原路径、删除时间、操作者数字 GitHub ID 与可恢复 payload。它不在任何内容 loader 的扫描范围内，不进入构建。恢复 = 重新走正常校验与写入，目标已存在/分组缺失返回冲突；永久删除 = 从当前分支移除记录，构建不再包含（D6 的历史语义）。
 - 删除文章不会自动删除 Giscus 讨论；这是第三方评论系统的独立数据。隐私说明和管理提示应告知。
 
 ### 3.4.5 审计分支
@@ -275,6 +275,8 @@ flowchart LR
 访客只访问 Pages；无动态后端。搜索在浏览器加载静态索引并本地计算；未发布内容在构建阶段消失，因此不会进入索引。
 
 **阶段五实现修订：** 搜索没有采用第二阶段优先验证的 Pagefind，而是使用 **MiniSearch + `/search-index.json` 静态端点**。原因是本项目更看重“模块注册表直接贡献结构化条目（包括没有独立页面的友链和导航）”以及可测试的中文分词；Pagefind 以 HTML 页面为索引单位，为这些条目需要额外的虚拟页面适配。实现中为连续汉字建立单字和二元组；查询先按 AND 求全部词项，没有结果时再退回 OR 提高召回。该选择保留了“静态索引、实时搜索、类型筛选、高亮、草稿不泄漏”的全部公开行为契约；规模变大后需评估索引分片，而不是改变后端职责。
+
+**阶段八实现修订：** RSS 使用官方 `@astrojs/rss@4.0.20`，在 `src/pages/rss.xml.ts` 中只读取已发布文章；Sitemap 没有使用 `@astrojs/sitemap` 的 index 分片默认形态，而是用受测的 `src/pages/sitemap.xml.ts` + `renderSitemapXml` 生成单个 `/sitemap.xml`，显式带上 base、只列出公开核心页/已发布文章/有详情项目并给出文章 lastmod。这样测试和 robots 指向同一个确定地址，也避免把搜索合成页/无详情项目/草稿带进索引；`robots.txt` 由端点按 config 生成。页面 SEO 统一由 `BaseLayout` 输出 canonical、OG/Twitter 图片、文章元数据、RSS/Sitemap 发现链接与 JSON-LD；详情页的 WebSite 之外还有 BlogPosting/CreativeWork 与 BreadcrumbList。默认社交卡片为 1200×630 PNG；当前示例文章的 SVG 封面不作为社交图，回退到默认 PNG。Giscus 前端只在 `enabled` 且 repoId/categoryId 等完整时显示，且必须点击才注入第三方脚本。
 
 ### 3.5.2 管理读/写
 
@@ -481,7 +483,7 @@ flowchart TB
 | 浏览器 E2E | 主题三态与持久化、系统跟随、减少动态、键盘、窄屏无溢出、基础路由；阶段四已有子集 |
 | 部署/安全 | 实际操作 Pages、Worker、OAuth；Token 泄漏检查、CSP/响应头、上传类型、GitHub 限流与冲突恢复（阶段九） |
 
-阶段六/七已运行 `pnpm test:backend`（图片/操作单测）与 `pnpm test:phase6-7`（27 个本机浏览器/Worker 集成检查）；真实云端 OAuth、Workers Free CPU/内存与 GitHub 限流仍需部署后实测。阶段四/五的自动化只声称覆盖各自基础能力，不能代替阶段六/七验收。
+阶段六/七已运行 `pnpm test:backend`（图片/操作单测）与 `pnpm test:phase6-7`（27 个本机浏览器/Worker 集成检查）；阶段八已运行 `pnpm test`（29 个单测）与 `pnpm test:phase8`（21 个构建/浏览器/懒加载检查）。真实云端 OAuth、Workers Free CPU/内存与 GitHub 限流仍需部署后实测；阶段四/五的自动化只声称覆盖各自基础能力，不能代替后续验收。
 
 ## 3.12 已知风险与后续入口
 
@@ -490,6 +492,6 @@ flowchart TB
 3. **D3 的浏览器优化已有本机原型，但真实 Workers Free 限制未实测**：浏览器用 Canvas 将 JPG/PNG/静态 WebP 转成体积更小的 WebP（最大边 2400px，质量 0.82）；GIF/动画 WebP 保留原字节；SVG 由服务端清理。本机验收用约 1.7MB 的 PNG 生成约 27KB 的 WebP。5MB 原始文件、最坏 SVG、CPU 10ms/内存和真实 Workers Free 限制尚未在 Cloudflare 实测；若不合格，再走预定的 GitHub Actions 异步优化路线，不启用付费。
 4. **搜索索引规模**：阶段五选用 MiniSearch 结构化索引并通过样例与中文/跨模块验收；当文章正文继续增长时，需要评估分片/延迟加载以控制首包体积。当前没有第三方搜索服务。
 5. **真实个人资料和内容未提供**：目前所有昵称以外资料为明确占位；不得在阶段五/八编造经历、能力或项目。
-6. **部署、OAuth 与 Giscus 尚未配置**：没有发布到 GitHub Pages、没有真实 Cloudflare Worker、没有注册 GitHub App、没有启用 Discussions；`config/comments.json` 与 Schema 已添加但评论区仍禁用，属于第八阶段。真实 OAuth/部署/线上评论需所有者完成必要授权/Secret 填写；在这些步骤前不标记“已部署/已安全验证”。
+6. **部署、OAuth 与 Giscus App 尚未配置**：没有发布到 GitHub Pages、没有真实 Cloudflare Worker、没有注册 Worker 所需的 GitHub App；GitHub Discussions 已于 2026-12-25 开启，`config/comments.json` 已有 repoId/categoryId，但 Giscus GitHub App 未安装，故评论区仍禁用。阶段八的 RSS、Sitemap、robots、完整 SEO、隐私说明与 Giscus 启用路径已在本机验证；真实 OAuth/部署/线上评论仍需所有者完成必要授权/Secret/应用安装后再验收，在这些步骤前不标记“已部署/已安全验证”。
 
-阶段六/七已完成本机实现与验收；第八阶段（Giscus 等）尚未开始。阶段九的 Pages/Worker 真实部署、GitHub App 安装与线上安全验收仍未执行。
+阶段六/七/八已完成本机实现与验收；阶段九的 Pages/Worker 真实部署、GitHub App 与 Giscus App 安装、线上安全验收仍未执行。

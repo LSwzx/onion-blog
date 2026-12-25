@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import { site } from "../lib/config";
+import { comments, site } from "../lib/config";
+import { withBase } from "../lib/paths";
 
 const repositoryUrl = site.repository;
 const issuesUrl = `${site.repository}/issues`;
@@ -28,10 +29,13 @@ const issuesUrl = `${site.repository}/issues`;
           <p class="section-number" aria-hidden="true">01</p>
           <h2 id="progress-title">现在到哪一步</h2>
           <p>
-            第三阶段的系统架构已经定稿，第四阶段的基础工程已经完成；第五阶段已接入文章、项目、友链、导航与全站搜索。当前展示的多数内容被明确标注为示例，真实的个人资料、文章与项目仍待补充。
+            基础工程、内容模块、全站搜索和管理后台已经完成；Worker 后端、GitHub App 登录、图片上传与审计在本机通过验收。第八阶段补齐了 RSS、Sitemap、robots、完整的页面 SEO 与评论区准备。当前展示的多数内容被明确标注为示例，真实的个人资料、文章与项目仍待补充。
           </p>
           <p>
-            管理后台、图片上传的写入链路、Worker 后端、评论与线上部署尚未实现；它们会在后续阶段完成并验收。
+            {comments.enabled
+              ? "Giscus 评论区已启用：加载前不会请求第三方，点击“加载评论”后才会连接 giscus.app 与 GitHub。"
+              : "Giscus 评论区目前未启用；即使未来启用，也只在访客点击“加载评论”后才会连接 giscus.app 与 GitHub。"}
+            线上部署与真实 GitHub App 配置仍待后续阶段完成。
           </p>
         </section>
 
@@ -77,6 +81,9 @@ const issuesUrl = `${site.repository}/issues`;
           <p>
             当内容模块与后台完成后，这里会被替换成一份真实的自我介绍；在此之前，先用清晰的占位代替虚构。
           </p>
+          <p>
+            关于搜索、RSS、第三方评论与公开仓库数据的边界，见 <a href={withBase("privacy/")}>隐私说明</a>。
+          </p>
         </section>
       </article>
 
@@ -89,7 +96,7 @@ const issuesUrl = `${site.repository}/issues`;
           <dl>
             <div>
               <dt>version</dt>
-              <dd>0.2.0 / content</dd>
+              <dd>0.3.0 / feeds</dd>
             </div>
             <div>
               <dt>generator</dt>

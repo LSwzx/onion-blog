@@ -118,18 +118,36 @@ export const seoSchema = z.object({
   twitterCard: z.enum(["summary", "summary_large_image"]),
 });
 
-export const commentsSchema = z.object({
-  enabled: z.boolean(),
-  provider: z.literal("giscus"),
-  repo: z.string().trim().max(120),
-  repoId: z.string().trim().max(160),
-  category: z.string().trim().max(80),
-  categoryId: z.string().trim().max(160),
-  mapping: z.enum(["pathname", "url", "title", "og:title", "specific", "number"]),
-  strict: z.enum(["0", "1"]),
-  reactionsEnabled: z.enum(["0", "1"]),
-  emitMetadata: z.enum(["0", "1"]),
-  inputPosition: z.enum(["top", "bottom"]),
-  theme: z.string().trim().min(1).max(80),
-  lang: z.string().trim().min(2).max(20),
-});
+export const commentsSchema = z
+  .object({
+    enabled: z.boolean(),
+    provider: z.literal("giscus"),
+    repo: z.string().trim().max(120),
+    repoId: z.string().trim().max(160),
+    category: z.string().trim().max(80),
+    categoryId: z.string().trim().max(160),
+    mapping: z.enum(["pathname", "url", "title", "og:title", "specific", "number"]),
+    strict: z.enum(["0", "1"]),
+    reactionsEnabled: z.enum(["0", "1"]),
+    emitMetadata: z.enum(["0", "1"]),
+    inputPosition: z.enum(["top", "bottom"]),
+    theme: z.string().trim().min(1).max(80),
+    lang: z.string().trim().min(2).max(20),
+  })
+  .superRefine((value, context) => {
+    if (!value.enabled) {
+      return;
+    }
+    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(value.repo)) {
+      context.addIssue({ code: "custom", path: ["repo"], message: "启用 Giscus 时 repo 必须是 owner/name" });
+    }
+    if (!value.repoId) {
+      context.addIssue({ code: "custom", path: ["repoId"], message: "启用 Giscus 时必须填写 repoId" });
+    }
+    if (!value.category) {
+      context.addIssue({ code: "custom", path: ["category"], message: "启用 Giscus 时必须填写 Discussion 分类名称" });
+    }
+    if (!value.categoryId) {
+      context.addIssue({ code: "custom", path: ["categoryId"], message: "启用 Giscus 时必须填写 categoryId" });
+    }
+  });

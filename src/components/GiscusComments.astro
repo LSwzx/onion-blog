@@ -1,0 +1,123 @@
+---
+import { comments } from "../lib/config";
+import { getGiscusSettings } from "../lib/comments";
+import { withBase } from "../lib/paths";
+
+const settings = getGiscusSettings(comments);
+const privacyUrl = withBase("privacy/");
+---
+
+{
+  settings && (
+    <section
+      class="comments"
+      data-comments
+      data-giscus-config={JSON.stringify(settings)}
+      aria-labelledby="comments-title"
+    >
+      <p class="comments__eyebrow">DISCUSS / 评论</p>
+      <h2 id="comments-title">继续讨论。</h2>
+      <p class="comments__intro">
+        评论由 Giscus 提供，内容保存在 GitHub Discussions。为了减少第三方请求，本站不会在你阅读正文时自动加载评论。
+      </p>
+
+      <div class="comments__gate" data-comments-gate>
+        <button class="button button--primary" type="button" data-comments-load>
+          加载评论
+        </button>
+        <p class="comments__privacy">
+          点击后才会请求 giscus.app 的脚本，并与 GitHub 建立连接。登录 GitHub 参与评论时，GitHub 会按其隐私政策处理账户信息；评论是公开内容，请不要写入隐私信息。本站不提供账号系统，也不保存评论内容。
+          <a href={privacyUrl}>查看隐私说明</a>
+        </p>
+      </div>
+
+      <div class="comments__mount" data-comments-mount hidden></div>
+      <p class="comments__status" data-comments-status role="status" hidden></p>
+
+      <noscript>
+        <p class="comments__noscript">评论需要启用 JavaScript；你仍然可以正常阅读文章。</p>
+      </noscript>
+    </section>
+  )
+}
+
+<script>
+  import "../scripts/comments";
+</script>
+
+<style>
+  .comments {
+    max-width: 52rem;
+    margin-top: clamp(3rem, 7vw, 5rem);
+    padding-top: 1.8rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .comments__eyebrow {
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+  }
+
+  .comments h2 {
+    margin-top: 0.55rem;
+    font-family: var(--font-display);
+    font-size: clamp(1.45rem, 3vw, 1.85rem);
+    font-weight: 650;
+    letter-spacing: -0.03em;
+    line-height: 1.25;
+  }
+
+  .comments__intro {
+    max-width: 40rem;
+    margin-top: 0.55rem;
+    color: var(--muted);
+    font-size: 0.92rem;
+    line-height: 1.85;
+  }
+
+  .comments__gate {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.8rem 1rem;
+    margin-top: 1.1rem;
+    padding: 0.95rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+  }
+
+  .comments__gate[hidden] {
+    display: none;
+  }
+
+  .comments__privacy {
+    flex: 1 1 18rem;
+    max-width: 42rem;
+    color: var(--muted);
+    font-size: 0.78rem;
+    line-height: 1.8;
+  }
+
+  .comments__privacy a {
+    color: var(--accent-strong);
+    text-decoration: underline;
+    text-decoration-color: var(--accent-line);
+    text-underline-offset: 0.2em;
+  }
+
+  .comments__mount {
+    margin-top: 1.2rem;
+  }
+
+  .comments__status,
+  .comments__noscript {
+    margin-top: 0.9rem;
+    color: var(--subtle);
+    font-size: 0.78rem;
+    line-height: 1.75;
+  }
+</style>

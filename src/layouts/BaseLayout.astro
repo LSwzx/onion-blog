@@ -2,20 +2,43 @@
 import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
 import { profile, seo, site, theme } from "../lib/config";
-import { withBase } from "../lib/paths";
+import { absoluteUrl, withBase } from "../lib/paths";
+import { serializeJsonLd, socialImageFor, websiteJsonLd } from "../lib/seo";
 import "../styles/global.css";
 
 interface Props {
   title?: string;
   description?: string;
   noindex?: boolean;
+  type?: "website" | "article";
+  image?: string;
+  imageAlt?: string;
+  publishedTime?: string;
+  modifiedTime?: string;
+  articleSection?: string;
+  articleTags?: string[];
+  jsonLd?: Array<Record<string, unknown>>;
 }
 
-const { title, description = seo.description, noindex = false } = Astro.props;
+const {
+  title,
+  description = seo.description,
+  noindex = false,
+  type = "website",
+  image,
+  imageAlt,
+  publishedTime,
+  modifiedTime,
+  articleSection,
+  articleTags = [],
+  jsonLd = [],
+} = Astro.props;
 const pageTitle = title ? seo.titleTemplate.replace("%s", title) : seo.defaultTitle;
 const canonicalURL = new URL(Astro.url.pathname, site.url).toString();
 const locale = site.language.replace("-", "_");
 const defaultEffects = theme.decorativeEffects ? "on" : "off";
+const socialImage = socialImageFor(image, imageAlt);
+const structuredData = [...(noindex ? [] : [websiteJsonLd()]), ...jsonLd];
 ---
 
 <!doctype html>
@@ -34,15 +57,46 @@ const defaultEffects = theme.decorativeEffects ? "on" : "off";
     {noindex && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={canonicalURL} />
     <link rel="icon" type="image/svg+xml" href={withBase("favicon.svg")} />
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={type} />
     <meta property="og:site_name" content={site.name} />
     <meta property="og:locale" content={locale} />
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalURL} />
+    <meta property="og:image" content={socialImage.url} />
+    <meta property="og:image:alt" content={socialImage.alt} />
+    {socialImage.width && <meta property="og:image:width" content={String(socialImage.width)} />}
+    {socialImage.height && <meta property="og:image:height" content={String(socialImage.height)} />}
+    {socialImage.type && <meta property="og:image:type" content={socialImage.type} />}
+    {
+      type === "article" && publishedTime && (
+        <meta property="article:published_time" content={publishedTime} />
+      )
+    }
+    {
+      type === "article" && (publishedTime || modifiedTime) && (
+        <meta property="article:modified_time" content={modifiedTime ?? publishedTime ?? canonicalURL} />
+      )
+    }
+    {type === "article" && articleSection && <meta property="article:section" content={articleSection} />}
+    {type === "article" && articleTags.map((tag) => <meta property="article:tag" content={tag} />)}
     <meta name="twitter:card" content={seo.twitterCard} />
     <meta name="twitter:title" content={pageTitle} />
     <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={socialImage.url} />
+    <meta name="twitter:image:alt" content={socialImage.alt} />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={`${site.name} · RSS`}
+      href={absoluteUrl("rss.xml")}
+    />
+    <link rel="sitemap" type="application/xml" href={absoluteUrl("sitemap.xml")} />
+    {
+      structuredData.map((data) => (
+        <script is:inline type="application/ld+json" set:html={serializeJsonLd(data)}></script>
+      ))
+    }
     <title>{pageTitle}</title>
 
     <!-- Runs before first paint so the saved theme never flashes. -->

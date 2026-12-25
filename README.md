@@ -1,6 +1,6 @@
 # Onion Blog
 
-个人技术博客与开发者作品集网站。当前已完成到**第七阶段：安全与后端服务**，并同时完成**第六阶段：管理后台**；仍处于本地开发与验收阶段，尚未部署到 GitHub Pages / Cloudflare，真实 GitHub App 与 OAuth 也尚未注册配置。
+个人技术博客与开发者作品集网站。当前已完成到**第八阶段：SEO、RSS/Sitemap 与评论准备**（含第六阶段管理后台、第七阶段安全后端）；仍处于本地开发与验收阶段，尚未部署到 GitHub Pages / Cloudflare，真实 GitHub App OAuth 与 Giscus 评论服务也尚未完成实机配置。
 
 ## 当前已有内容
 
@@ -18,6 +18,16 @@
 - `config/*.json` 配置、`content/*` 内容均有 Zod 校验；个人资料目前是**明确标注的占位内容**。
 - 主题、配置、内容、搜索分词与摘要处理的单元测试；Chrome 真实浏览器验收。
 
+### SEO、RSS/Sitemap 与评论（阶段八）
+
+- **RSS**：`/onion-blog/rss.xml`，由官方 `@astrojs/rss` 在构建时生成，只包含已发布文章，标题/摘要/日期/分类/标签与完整项目子路径 URL；支持内容更新日期与 RSS 自动发现。
+- **Sitemap**：`/onion-blog/sitemap.xml`，仅包含公开核心页面、已发布文章与有详情页的项目；排除搜索合成页、草稿、回收站、后台、404 与无详情项目。`robots.txt` 指向该 Sitemap。
+- **完整页面 SEO**：每页 canonical、描述、Twitter Card、绝对地址 OG 图片与 alt、文章发布时间/修改时间/分类/标签、RSS/Sitemap 发现链接；默认 1200×630 PNG 社交卡片（`public/images/og-default.png`）。
+- **结构化数据**：首页/公开页 `WebSite`、文章 `BlogPosting`、项目详情 `CreativeWork`、文章/项目面包屑 `BreadcrumbList`；JSON-LD 对 `<` 与行分隔符做安全序列化。
+- **隐私**：新增 `/privacy/` 隐私说明，页脚与关于页链接到它；搜索页与 404 明确 noindex。
+- **Giscus 评论组件**：文章详情与项目详情页可渲染评论区；必须由访客点击“加载评论”后才创建 `https://giscus.app/client.js` 脚本并连接 GitHub，加载前没有任何 Giscus 请求。配置已填好仓库 ID 与 Announcements 分类 ID。
+- **当前评论状态**：GitHub Discussions 已开启，但 **Giscus GitHub App 尚未安装**（`giscus.app/api/discussions` 返回 “giscus is not installed on this repository”），因此 `config/comments.json` 的 `enabled` 保持 `false`；评论区代码、启用路径与第三方披露已在本机验证，真实评论尚无实机验收。
+
 ### 管理后台与 Worker（阶段六/七）
 
 - **后台**：`admin/` 是 React + Vite 单页应用，由 Worker Static Assets 在 `/admin/` 同源提供。包含登录、概览、文章、项目、友链、导航、站点配置、回收站、操作审计。
@@ -26,7 +36,7 @@
 - **Cloudflare Worker**：`backend/` 实现 GitHub App 用户 OAuth（PKCE S256 + state + 浏览器 nonce）、AES-256-GCM 加密 Access Token、DO 会话与一次性 state、GitHub 数字 ID allowlist、Origin/CSRF 校验、限流、幂等键、Git Data API 原子提交（单父提交、`force: false`）、审计 outbox、图片签名/结构校验与 SVG 服务端白名单清理。
 - **内容事实源**：文章、配置、图片与审计都在 GitHub；Durable Object（SQLite）只保存短生命周期安全状态。回收站记录位于 `content/.trash/`；审计位于独立的 `system-audit` 分支。
 - **图片**：浏览器先把 JPG/PNG/静态 WebP 用 Canvas 转为体积更小的 WebP（最长边 2400px、质量 0.82）；GIF 与动画 WebP 保留原字节；SVG 由服务端清理后保存。单张原图上限 5 MB，服务端独立校验文件头/结构。
-- **状态**：配置 `config/comments.json` 与 Schema 已存在，但评论区未接入，仍是禁用状态；部署 workflow、真实 Worker 部署、GitHub App、Giscus 属于后续阶段，**尚未完成**。
+- **状态**：部署 workflow、真实 Worker 部署、真实 GitHub App OAuth、Giscus 应用安装与线上安全验收仍属于第九阶段及外部配置，**尚未完成**。
 
 ## 当前内容是示例
 
@@ -43,7 +53,9 @@
 
 - 仓库当前是 **public**：未发布草稿不会进入公开构建、搜索、RSS 与 Sitemap，但草稿、回收站、审计和 Git 历史都能被能读取仓库的人看到。不要把真正敏感的草稿写入仓库。
 - 昵称 `Onion`、简介、技术方向与技能标签均为占位，不代表真实经历、能力或项目。
-- 目前**没有线上部署、真实 Worker、真实 GitHub App OAuth、Giscus、访问统计或真实 Actions 部署**。本机验收使用模拟 GitHub/OAuth 与 Wrangler local；真实 OAuth/部署未实机验证。
+- 目前**没有线上部署、真实 Worker、真实 GitHub App OAuth、访问统计或真实 Actions 部署**；GitHub Discussions 已开启，但 Giscus 应用未安装，因此评论保持禁用。本机验收使用模拟 GitHub/OAuth 与 Wrangler local；真实 OAuth/部署未实机验证。
+- RSS、Sitemap、robots、canonical、OG/Twitter、JSON-LD 与隐私页面均由构建生成并通过本机验收；RSS/Sitemap 中的 URL 使用 `config/site.json` 的项目子路径。当前示例文章封面是 SVG，不能可靠作为社交卡片，因此文章 OG 图回退到默认 PNG；以后上传的 JPG/PNG/WebP 封面会直接作为 OG 图。
+- 评论区需要访客主动点击才加载 Giscus 与 GitHub，它是唯一的第三方评论路径；订阅 RSS 本身不包含统计追踪。隐私说明不能宣称“全站完全没有第三方请求”，真实全貌见 `/privacy/`。
 - Workers Free 的 10ms CPU、内存和子请求预算没有在真实 Cloudflare 测量；5 MB 图片上传与最坏情况 SVG 仍可能超出限制。浏览器优化、SVG 清理的实际路径已通过本机验收；若真实限制不合格，预定备选是 GitHub Actions 服务端优化，而不是启用付费服务。
 - GitHub App Access Token 不保存 refresh token；会话到期时间取 `SESSION_TTL_SECONDS` 与令牌 `expires_in` 的较小值，到期后需重新登录。退出登录会删除 Worker 会话并清 Cookie，但**不会调用 GitHub 撤销上游授权/令牌**。
 - 冲突策略是严格的：只要 main 的 head 已移动就返回 409 并保留编辑内容，不自动 rebase/合并；不会强制推送或覆盖远端。后台草稿保存在浏览器 `localStorage`，提交前仍可恢复。
@@ -64,14 +76,15 @@ pnpm preview --port 4321 # 预览生产构建
 pnpm test                # 根单元测试（含 tsx）
 ```
 
-真实浏览器验收需要先在一个终端运行 `pnpm preview --port 4321`，再在另一个终端运行：
+阶段四/五的真实浏览器验收需要先在一个终端运行 `pnpm preview --port 4321`，再在另一个终端运行：
 
 ```powershell
 pnpm test:e2e            # 第四阶段基础层的回归验收
 pnpm test:phase5         # 第五阶段内容模块与搜索验收
+pnpm test:phase8         # 第八阶段：自建静态服务器，构建并验收 RSS/Sitemap/SEO/Giscus 启用路径
 ```
 
-默认使用已安装的 Chrome channel；如使用 Edge 可先设置 `$env:PLAYWRIGHT_CHANNEL = "msedge"`。脚本不下载浏览器，只在本机启动 Chromium 系浏览器。验收截图写入 `docs/assets/phase-04/`、`docs/assets/phase-05/` 与 `docs/assets/phase-06-07/`。
+`test:phase8` 会自行执行构建、启动临时静态服务器并在结束时恢复 `config/comments.json` 与禁用的最终构建；它用路由拦截替换 Giscus 脚本以验证懒加载，不会真实连接 Giscus。默认使用已安装的 Chrome channel；如使用 Edge 可先设置 `$env:PLAYWRIGHT_CHANNEL = "msedge"`。脚本不下载浏览器，只在本机启动 Chromium 系浏览器。验收截图写入 `docs/assets/phase-04/`、`docs/assets/phase-05/`、`docs/assets/phase-06-07/` 与 `docs/assets/phase-08/`。
 
 ### 管理后台 / Worker 本机开发
 
@@ -97,5 +110,6 @@ pnpm test:phase6-7       # 自动启动模拟 GitHub/OAuth + wrangler dev --loca
 - [阶段四基础架构开发报告](docs/stage-04-foundation-report.md)
 - [阶段五核心内容模块开发报告](docs/stage-05-content-modules-report.md)
 - [阶段六/七管理后台与安全后端报告](docs/stage-06-07-admin-security-report.md)
+- [阶段八 SEO、RSS/Sitemap 与评论准备报告](docs/stage-08-seo-feeds-comments-report.md)
 
-后续阶段会补充：Giscus 评论实际接入、RSS/Sitemap、部署 workflow、真实 Cloudflare/GitHub App 配置与线上安全验收。阶段六/七完成后停止，未开始第八阶段。
+阶段八完成后停止；第九阶段的 Pages/Worker 实际部署、GitHub App 与 Giscus 应用安装、线上安全验收尚未开始。

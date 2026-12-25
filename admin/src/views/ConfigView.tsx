@@ -35,7 +35,7 @@ const CONFIG_HINTS: Record<ConfigName, string> = {
   social: "页脚/首页使用的社交入口数组。",
   footer: "页脚标语。",
   seo: "默认标题模板、描述与 Twitter Card 类型。",
-  comments: "Giscus 评论配置。当前仅提供配置与后台编辑，评论区接入在第八阶段实现。",
+  comments: "Giscus 评论配置。后端与前端评论组件已实现；真实评论仍需安装 Giscus GitHub App 后才能启用。",
 };
 
 export function ConfigView({ snapshot, onCommitted }: ViewProps) {

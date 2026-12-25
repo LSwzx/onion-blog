@@ -1,9 +1,11 @@
 ---
 import ContentHero from "../../../components/ContentHero.astro";
+import GiscusComments from "../../../components/GiscusComments.astro";
 import Icon from "../../../components/Icon.astro";
 import BaseLayout from "../../../layouts/BaseLayout.astro";
 import { render } from "astro:content";
 import { withBase } from "../../../lib/paths";
+import { breadcrumbJsonLd, projectJsonLd } from "../../../lib/seo";
 import { getProjectById, getProjectDetailEntry } from "../data";
 
 const { id } = Astro.props as { id: string };
@@ -15,9 +17,33 @@ if (!project || !project.hasDetailPage || !detail) {
 }
 
 const { Content } = await render(detail);
+const structuredData = [
+  projectJsonLd({
+    id: project.id,
+    name: project.name,
+    description: project.description,
+    techStack: project.techStack,
+    github: project.github,
+    demo: project.demo,
+    cover: project.cover,
+  }),
+  breadcrumbJsonLd([
+    { name: "首页", path: "/" },
+    { name: "项目", path: "/projects/" },
+    { name: project.name, path: `projects/${project.id}/` },
+  ]),
+];
 ---
 
-<BaseLayout title={project.name} description={project.description}>
+<BaseLayout
+  title={project.name}
+  description={project.description}
+  type="article"
+  image={project.cover}
+  imageAlt={`${project.name} 封面`}
+  articleSection="项目"
+  jsonLd={structuredData}
+>
   <div class="container">
     <a class="project-detail__back" href={withBase("/projects/")}>
       <Icon name="arrow-left" size={16} />
@@ -101,6 +127,8 @@ const { Content } = await render(detail);
         <p class="project-spec__note">资料来自项目 JSON，详情来自独立 Markdown。</p>
       </aside>
     </div>
+
+    <GiscusComments />
   </div>
 </BaseLayout>
 
