@@ -28,7 +28,7 @@
     "AUDIT_BRANCH": "system-audit",
     "GITHUB_OAUTH_BASE": "https://github.com",
     "GITHUB_API_BASE": "https://api.github.com",
-    "ADMIN_GITHUB_IDS": "",
+    "ADMIN_GITHUB_IDS": "134127287",
     "SESSION_TTL_SECONDS": "28800",
     "COOKIE_SECURE": "true"
   }

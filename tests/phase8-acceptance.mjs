@@ -161,9 +161,19 @@ async function assertNoHorizontalOverflow(page, label) {
 let browser;
 let serverHandle;
 let originalComments = null;
-let commentsTemporarilyEnabled = false;
+let commentsConfigDirty = false;
 
 try {
+  originalComments = await readFile(commentsPath, "utf8");
+  const originalCommentsConfig = JSON.parse(originalComments);
+  if (originalCommentsConfig.enabled) {
+    // Normal feed/SEO checks expect the shipped default without comments.
+    await writeFile(
+      commentsPath,
+      `${JSON.stringify({ ...originalCommentsConfig, enabled: false }, null, 2)}\n`,
+    );
+    commentsConfigDirty = true;
+  }
   runBuild();
   await mkdir(evidenceDir, { recursive: true });
 
@@ -409,10 +419,9 @@ try {
   await context.close();
 
   // ---- Fixture: temporarily enable Giscus to verify opt-in lazy loading ----
-  originalComments = await readFile(commentsPath, "utf8");
   const enabledComments = { ...JSON.parse(originalComments), enabled: true };
   await writeFile(commentsPath, `${JSON.stringify(enabledComments, null, 2)}\n`);
-  commentsTemporarilyEnabled = true;
+  commentsConfigDirty = true;
   runBuild();
 
   const commentsContext = await browser.newContext({ viewport: { width: 1200, height: 900 }, locale: "zh-CN" });
@@ -479,7 +488,7 @@ try {
 } finally {
   await serverHandle?.close().catch(() => undefined);
   await browser?.close().catch(() => undefined);
-  if (commentsTemporarilyEnabled && originalComments !== null) {
+  if (commentsConfigDirty && originalComments !== null) {
     await writeFile(commentsPath, originalComments).catch((error) => {
       console.error("Failed to restore config/comments.json:", error);
     });

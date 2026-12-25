@@ -1,5 +1,5 @@
 {
-  "enabled": false,
+  "enabled": true,
   "provider": "giscus",
   "repo": "LSwzx/onion-blog",
   "repoId": "R_kgDOWdWfBQ",
