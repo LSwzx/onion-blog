@@ -1,6 +1,6 @@
 # Onion Blog
 
-个人技术博客与开发者作品集网站。当前已完成阶段一至八，并进入**第九阶段上线**：公开站已部署到 <https://lswzx.github.io/onion-blog/>，管理 Worker 已部署到 <https://onion-blog-admin.simonwang2009.workers.dev>，Giscus 评论已启用。管理后台的 GitHub App OAuth 凭据尚待配置，因此 Worker 管理员登录还未完成线上验收。
+个人技术博客与开发者作品集网站。当前已完成阶段一至九上线部署：公开站已部署到 <https://lswzx.github.io/onion-blog/>，管理 Worker 已部署到 <https://onion-blog-admin.simonwang2009.workers.dev>，Giscus 评论已启用；管理后台的 GitHub App OAuth 已完成真实登录验收。
 
 ## 当前已有内容
 
@@ -36,7 +36,7 @@
 - **Cloudflare Worker**：`backend/` 实现 GitHub App 用户 OAuth（PKCE S256 + state + 浏览器 nonce）、AES-256-GCM 加密 Access Token、DO 会话与一次性 state、GitHub 数字 ID allowlist、Origin/CSRF 校验、限流、幂等键、Git Data API 原子提交（单父提交、`force: false`）、审计 outbox、图片签名/结构校验与 SVG 服务端白名单清理。
 - **内容事实源**：文章、配置、图片与审计都在 GitHub；Durable Object（SQLite）只保存短生命周期安全状态。回收站记录位于 `content/.trash/`；审计位于独立的 `system-audit` 分支。
 - **图片**：浏览器先把 JPG/PNG/静态 WebP 用 Canvas 转为体积更小的 WebP（最长边 2400px、质量 0.82）；GIF 与动画 WebP 保留原字节；SVG 由服务端清理后保存。单张原图上限 5 MB，服务端独立校验文件头/结构。
-- **状态**：GitHub Pages workflow、Pages 与 Worker 已真实部署；第九阶段仍需完成 Worker 登录用 GitHub App 的创建/安装、Client ID/Secret 的 Worker Secret 配置、真实管理员 OAuth 登录与线上写入验收。
+- **状态**：GitHub Pages workflow、Pages、Worker、Giscus、Worker 登录用 GitHub App（创建/安装/Secrets）均已上线；真实管理员 GitHub OAuth 登录、`/api/bootstrap` 读取与审计分支写入已验证。尚未进行真实线上内容写入/上传或 Pages 构建失败回退实测，详见阶段九报告。
 
 ## 当前内容是示例
 
@@ -53,7 +53,7 @@
 
 - 仓库当前是 **public**：未发布草稿不会进入公开构建、搜索、RSS 与 Sitemap，但草稿、回收站、审计和 Git 历史都能被能读取仓库的人看到。不要把真正敏感的草稿写入仓库。
 - 昵称 `Onion`、简介、技术方向与技能标签均为占位，不代表真实经历、能力或项目。
-- 已有真实 GitHub Pages、Cloudflare Worker、GitHub Actions 部署与 Giscus 评论组件；仍**没有 Worker 登录用 GitHub App OAuth 凭据/登录验收、访问统计、真实管理员写入或真实上传验收**。Worker 当前 `/api/health` 的 `oauthConfigured` 为 `false`；本机后台验收仍使用模拟 GitHub/OAuth 与 Wrangler local。
+- 已有真实 GitHub Pages、Cloudflare Worker、GitHub Actions 部署、Worker GitHub App OAuth 登录、Giscus 评论组件与 `system-audit` 分支的首条真实登录审计；仍**没有访问统计、真实线上内容写入/上传验收、Pages 构建失败保留旧版本实测或 Workers Free 资源限制实测**。更多本机后台验收仍使用模拟 GitHub/OAuth 与 Wrangler local。
 - RSS、Sitemap、robots、canonical、OG/Twitter、JSON-LD 与隐私页面均由构建生成并通过本机验收；RSS/Sitemap 中的 URL 使用 `config/site.json` 的项目子路径。当前示例文章封面是 SVG，不能可靠作为社交卡片，因此文章 OG 图回退到默认 PNG；以后上传的 JPG/PNG/WebP 封面会直接作为 OG 图。
 - 评论区需要访客主动点击才加载 Giscus 与 GitHub，它是唯一的第三方评论路径；订阅 RSS 本身不包含统计追踪。隐私说明不能宣称“全站完全没有第三方请求”，真实全貌见 `/privacy/`。
 - Workers Free 的 10ms CPU、内存和子请求预算没有在真实 Cloudflare 测量；5 MB 图片上传与最坏情况 SVG 仍可能超出限制。浏览器优化、SVG 清理的实际路径已通过本机验收；若真实限制不合格，预定备选是 GitHub Actions 服务端优化，而不是启用付费服务。
@@ -111,6 +111,6 @@ pnpm test:phase6-7       # 自动启动模拟 GitHub/OAuth + wrangler dev --loca
 - [阶段五核心内容模块开发报告](docs/stage-05-content-modules-report.md)
 - [阶段六/七管理后台与安全后端报告](docs/stage-06-07-admin-security-report.md)
 - [阶段八 SEO、RSS/Sitemap 与评论准备报告](docs/stage-08-seo-feeds-comments-report.md)
-- [阶段九部署与线上验收报告（进行中）](docs/stage-09-deployment-and-live-acceptance-report.md)
+- [阶段九部署与线上验收报告](docs/stage-09-deployment-and-live-acceptance-report.md)
 
-第九阶段已完成 Pages 与 Worker 实际部署、Giscus 应用启用和公开站线上验收；剩余 Worker 登录用 GitHub App OAuth 凭据配置及线上管理员验收。没有开始第十阶段。
+第九阶段已完成 Pages 与 Worker 实际部署、Giscus 应用启用、公开站与管理员 GitHub OAuth 线上验收；未做真实线上内容写入/上传、Pages 失败回退和 Workers Free 资源极限实测。没有开始第十阶段。
