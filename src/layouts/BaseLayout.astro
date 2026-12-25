@@ -1,0 +1,120 @@
+---
+import Footer from "../components/Footer.astro";
+import Header from "../components/Header.astro";
+import { profile, seo, site, theme } from "../lib/config";
+import { withBase } from "../lib/paths";
+import "../styles/global.css";
+
+interface Props {
+  title?: string;
+  description?: string;
+  noindex?: boolean;
+}
+
+const { title, description = seo.description, noindex = false } = Astro.props;
+const pageTitle = title ? seo.titleTemplate.replace("%s", title) : seo.defaultTitle;
+const canonicalURL = new URL(Astro.url.pathname, site.url).toString();
+const locale = site.language.replace("-", "_");
+const defaultEffects = theme.decorativeEffects ? "on" : "off";
+---
+
+<!doctype html>
+<html
+  lang={site.language}
+  data-default-theme={theme.defaultMode}
+  data-default-effects={defaultEffects}
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="generator" content={Astro.generator} />
+    <meta name="author" content={profile.displayName} />
+    <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <link rel="canonical" href={canonicalURL} />
+    <link rel="icon" type="image/svg+xml" href={withBase("favicon.svg")} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:locale" content={locale} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalURL} />
+    <meta name="twitter:card" content={seo.twitterCard} />
+    <meta name="twitter:title" content={pageTitle} />
+    <meta name="twitter:description" content={description} />
+    <title>{pageTitle}</title>
+
+    <!-- Runs before first paint so the saved theme never flashes. -->
+    <script is:inline>
+      (() => {
+        const root = document.documentElement;
+        const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+        const themeValues = ["system", "dark", "light"];
+
+        function readPreference(key) {
+          try {
+            return window.localStorage.getItem(key);
+          } catch {
+            return null;
+          }
+        }
+
+        function isTheme(value) {
+          return themeValues.indexOf(value) !== -1;
+        }
+
+        function resolveTheme(preference) {
+          if (preference === "system") {
+            return darkQuery.matches ? "dark" : "light";
+          }
+          return preference === "light" ? "light" : "dark";
+        }
+
+        let preference = readPreference("onion-theme");
+        if (!isTheme(preference)) {
+          preference = root.dataset.defaultTheme;
+        }
+        if (!isTheme(preference)) {
+          preference = "system";
+        }
+
+        root.dataset.themePreference = preference;
+        root.dataset.theme = resolveTheme(preference);
+        root.style.colorScheme = root.dataset.theme;
+
+        const savedEffects = readPreference("onion-effects");
+        root.dataset.effects =
+          savedEffects === "on" || savedEffects === "off"
+            ? savedEffects
+            : root.dataset.defaultEffects === "off"
+              ? "off"
+              : "on";
+
+        if (typeof darkQuery.addEventListener === "function") {
+          darkQuery.addEventListener("change", () => {
+            if (root.dataset.themePreference === "system") {
+              const resolved = darkQuery.matches ? "dark" : "light";
+              root.dataset.theme = resolved;
+              root.style.colorScheme = resolved;
+              document.dispatchEvent(new CustomEvent("onion:appearancechange"));
+            }
+          });
+        }
+      })();
+    </script>
+
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">跳到主要内容</a>
+    <div class="site-backdrop motion-decor" aria-hidden="true"></div>
+    <div class="site-shell">
+      <Header />
+      <main id="main-content" class="site-main motion-decor" tabindex="-1">
+        <slot />
+      </main>
+      <Footer />
+    </div>
+  </body>
+</html>

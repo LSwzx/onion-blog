@@ -1,0 +1,565 @@
+---
+import BrandMark from "../components/BrandMark.astro";
+import Icon from "../components/Icon.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { homepage, profile } from "../lib/config";
+import { resolveHref } from "../lib/paths";
+
+const { primaryAction, secondaryAction } = homepage;
+const hasAvatar = profile.avatar.length > 0;
+---
+
+<BaseLayout>
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="container hero__grid">
+      <div class="hero__copy">
+        <p class="eyebrow">
+          <span class="eyebrow__mark" aria-hidden="true"></span>
+          {homepage.eyebrow}
+        </p>
+
+        <h1 id="hero-title" class="hero__title">
+          {homepage.title}
+          <span class="hero__title-accent">{homepage.titleAccent}</span>
+        </h1>
+
+        <p class="hero__lead">{homepage.description}</p>
+
+        <div class="hero__actions">
+          <a
+            class="button button--primary"
+            href={resolveHref(primaryAction.href, primaryAction.external)}
+            {...(primaryAction.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+          >
+            {primaryAction.label}
+            <Icon name="arrow-right" size={18} />
+          </a>
+          <a
+            class="button button--ghost"
+            href={resolveHref(secondaryAction.href, secondaryAction.external)}
+            {...(secondaryAction.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+          >
+            {secondaryAction.label}
+            <Icon name="arrow-up-right" size={17} />
+          </a>
+        </div>
+
+        <ul class="hero__signals" aria-label="站点特征">
+          <li>
+            <span class="status-dot" aria-hidden="true"></span>
+            静态生成
+          </li>
+          <li>Git 版本化</li>
+          <li>可关闭动效</li>
+        </ul>
+      </div>
+
+      <aside class="hero__portrait" aria-label="开发者名片（占位资料）">
+        <div class="hero__halo motion-decor" aria-hidden="true"></div>
+
+        <div class="profile-card">
+          <div class="profile-card__bar">
+            <span class="window-dots" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </span>
+            <span class="profile-card__file">profile.ts</span>
+            <span class="profile-card__state">
+              <span class="status-dot" aria-hidden="true"></span>
+              {profile.status}
+            </span>
+          </div>
+
+          <div class="profile-card__body">
+            <div class="profile-card__identity">
+              {
+                hasAvatar ? (
+                  <img
+                    class="profile-card__avatar"
+                    src={resolveHref(profile.avatar)}
+                    alt={`${profile.displayName} 的头像`}
+                    width="72"
+                    height="72"
+                  />
+                ) : (
+                  <div
+                    class="profile-card__avatar profile-card__avatar--placeholder"
+                    role="img"
+                    aria-label="头像占位"
+                  >
+                    <BrandMark size={43} />
+                  </div>
+                )
+              }
+              <div class="profile-card__names">
+                <p class="profile-card__name">{profile.displayName}</p>
+                <p class="profile-card__handle">@{profile.handle} · GitHub</p>
+              </div>
+            </div>
+
+            <dl class="profile-card__facts">
+              <div>
+                <dt>简介</dt>
+                <dd>{profile.bio}</dd>
+              </div>
+              <div>
+                <dt>方向</dt>
+                <dd>{profile.direction}</dd>
+              </div>
+              <div>
+                <dt>技能</dt>
+                <dd>
+                  {
+                    profile.skills.length > 0 ? (
+                      <ul class="profile-card__skills" aria-label="技能标签">
+                        {profile.skills.map((skill) => (
+                          <li class="tag">{skill}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <span class="profile-card__empty">技能标签待补充</span>
+                    )
+                  }
+                </dd>
+              </div>
+            </dl>
+
+            <p class="profile-card__prompt" aria-hidden="true">
+              <span>$</span> whoami --next
+              <span class="profile-card__cursor cursor"></span>
+            </p>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="principles" aria-labelledby="principles-title">
+    <div class="container">
+      <header class="section-heading">
+        <p class="eyebrow">HOW IT IS BUILT</p>
+        <h2 id="principles-title">这块地方，先这样搭起来。</h2>
+        <p class="section-heading__lead">三个约束，决定了它现在的样子。</p>
+      </header>
+
+      <ol class="principles__grid">
+        {
+          homepage.principles.map((principle) => (
+            <li class="principle">
+              <span class="principle__index" aria-hidden="true">
+                {principle.index}
+              </span>
+              <h3>{principle.title}</h3>
+              <p>{principle.description}</p>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .hero__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(19rem, 0.82fr);
+    align-items: center;
+    gap: clamp(2.5rem, 6vw, 5.5rem);
+  }
+
+  .hero__copy {
+    max-width: 43rem;
+  }
+
+  .hero__title {
+    margin-top: 1.25rem;
+    font-family: var(--font-display);
+    font-size: clamp(2.35rem, 5.2vw, 4.75rem);
+    font-weight: 680;
+    letter-spacing: -0.045em;
+    line-height: 1.05;
+    text-wrap: balance;
+  }
+
+  .hero__title-accent {
+    display: block;
+    padding-bottom: 0.06em;
+    background: linear-gradient(105deg, var(--accent) 5%, var(--accent-strong) 100%);
+    color: var(--accent);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .hero__lead {
+    max-width: 36rem;
+    margin-top: 1.5rem;
+    color: var(--muted);
+    font-size: clamp(1rem, 1.25vw, 1.08rem);
+    line-height: 1.9;
+  }
+
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+    margin-top: 2rem;
+  }
+
+  .hero__signals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem 1.2rem;
+    margin-top: 2rem;
+    color: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    line-height: 1.6;
+  }
+
+  .hero__signals li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+  }
+
+  .hero__portrait {
+    position: relative;
+    min-width: 0;
+  }
+
+  .hero__halo {
+    position: absolute;
+    z-index: 0;
+    inset: 12% -6% -12% 4%;
+    border-radius: 999px;
+    background: radial-gradient(ellipse at center, var(--glow) 0%, transparent 68%);
+    filter: blur(26px);
+    opacity: 0.85;
+    pointer-events: none;
+    animation: halo-drift 12s ease-in-out infinite alternate;
+  }
+
+  .profile-card {
+    position: relative;
+    z-index: 1;
+    overflow: hidden;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    background: linear-gradient(155deg, var(--surface) 0%, var(--surface) 58%, var(--surface-2) 100%);
+    box-shadow: var(--shadow);
+  }
+
+  .profile-card::before {
+    position: absolute;
+    top: -7rem;
+    right: -5rem;
+    width: 16rem;
+    height: 16rem;
+    border-radius: 999px;
+    background: radial-gradient(circle, var(--accent-soft) 0%, transparent 68%);
+    content: "";
+    pointer-events: none;
+  }
+
+  .profile-card__bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.72rem 1rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    line-height: 1.4;
+  }
+
+  .window-dots {
+    display: inline-flex;
+    gap: 0.28rem;
+    flex: none;
+  }
+
+  .window-dots span {
+    width: 0.38rem;
+    height: 0.38rem;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+
+  .window-dots span:nth-child(2) {
+    opacity: 0.55;
+  }
+
+  .window-dots span:nth-child(3) {
+    opacity: 0.28;
+  }
+
+  .profile-card__file {
+    overflow: hidden;
+    color: var(--muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .profile-card__state {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-left: auto;
+    white-space: nowrap;
+  }
+
+  .profile-card__body {
+    position: relative;
+    padding: clamp(1.25rem, 2.6vw, 1.8rem);
+  }
+
+  .profile-card__identity {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+  }
+
+  .profile-card__avatar {
+    width: 4.5rem;
+    height: 4.5rem;
+    flex: none;
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    object-fit: cover;
+  }
+
+  .profile-card__avatar--placeholder {
+    display: grid;
+    place-items: center;
+    background:
+      radial-gradient(circle at 32% 28%, var(--accent-soft), transparent 65%),
+      var(--surface-2);
+    color: var(--accent);
+  }
+
+  .profile-card__names {
+    min-width: 0;
+  }
+
+  .profile-card__name {
+    font-family: var(--font-display);
+    font-size: 1.42rem;
+    font-weight: 660;
+    letter-spacing: -0.035em;
+    line-height: 1.25;
+  }
+
+  .profile-card__handle {
+    margin-top: 0.25rem;
+    color: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    line-height: 1.55;
+  }
+
+  .profile-card__facts {
+    display: grid;
+    gap: 0;
+    margin-top: 1.35rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .profile-card__facts > div {
+    display: grid;
+    grid-template-columns: 3.3rem minmax(0, 1fr);
+    gap: 0.65rem;
+    align-items: start;
+    padding-block: 0.82rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .profile-card__facts dt {
+    padding-top: 0.18rem;
+    color: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.08em;
+  }
+
+  .profile-card__facts dd {
+    min-width: 0;
+    color: var(--text);
+    font-size: 0.89rem;
+    line-height: 1.75;
+  }
+
+  .profile-card__empty {
+    color: var(--subtle);
+  }
+
+  .profile-card__skills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .profile-card__prompt {
+    margin-top: 1.05rem;
+    color: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 0.69rem;
+    line-height: 1.5;
+  }
+
+  .profile-card__prompt > span:first-child {
+    color: var(--accent);
+  }
+
+  .profile-card__cursor {
+    display: inline-block;
+    width: 0.48em;
+    height: 1.08em;
+    margin-left: 0.28rem;
+    background: var(--accent);
+    vertical-align: -0.17em;
+    animation: profile-cursor 1.15s steps(1, end) infinite;
+  }
+
+  .principles {
+    margin-top: clamp(4.5rem, 10vw, 8rem);
+  }
+
+  .section-heading {
+    display: grid;
+    gap: 0.55rem;
+    max-width: 38rem;
+    margin-bottom: 1.9rem;
+  }
+
+  .section-heading h2 {
+    margin-top: 0.25rem;
+    font-family: var(--font-display);
+    font-size: clamp(1.8rem, 3.6vw, 2.7rem);
+    font-weight: 650;
+    letter-spacing: -0.04em;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+
+  .section-heading__lead {
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+
+  .principles__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr));
+    gap: 0.9rem;
+  }
+
+  .principle {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    padding: 1.35rem 1.3rem 1.45rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    transition:
+      transform 220ms var(--ease-out),
+      border-color 220ms ease;
+  }
+
+  .principle::before {
+    position: absolute;
+    top: 0;
+    left: 1.3rem;
+    width: 2.1rem;
+    height: 2px;
+    border-radius: 0 0 2px 2px;
+    background: var(--accent);
+    content: "";
+    opacity: 0.85;
+  }
+
+  .principle:hover {
+    border-color: var(--accent-line);
+    transform: translateY(-3px);
+  }
+
+  .principle__index {
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 0.69rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+  }
+
+  .principle h3 {
+    font-family: var(--font-display);
+    font-size: 1.08rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    line-height: 1.35;
+  }
+
+  .principle p {
+    color: var(--muted);
+    font-size: 0.89rem;
+    line-height: 1.85;
+  }
+
+  @keyframes halo-drift {
+    from {
+      opacity: 0.55;
+      transform: translate3d(-0.4rem, -0.25rem, 0) scale(0.96);
+    }
+    to {
+      opacity: 0.9;
+      transform: translate3d(0.5rem, 0.5rem, 0) scale(1.04);
+    }
+  }
+
+  @keyframes profile-cursor {
+    0%,
+    45% {
+      opacity: 1;
+    }
+    46%,
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @media (max-width: 60rem) {
+    .hero__grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: clamp(2.3rem, 6vw, 3.5rem);
+    }
+
+    .hero__copy {
+      max-width: 46rem;
+    }
+
+    .hero__portrait {
+      width: 100%;
+      max-width: 30rem;
+    }
+  }
+
+  @media (max-width: 30rem) {
+    .hero__actions {
+      align-items: stretch;
+    }
+
+    .hero__actions .button {
+      flex: 1 1 100%;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .hero__title-accent {
+      color: CanvasText;
+      -webkit-text-fill-color: currentColor;
+    }
+  }
+</style>

@@ -1,0 +1,297 @@
+---
+import BrandMark from "./BrandMark.astro";
+import Icon from "./Icon.astro";
+import { footer, profile, site, social, theme } from "../lib/config";
+import { primaryNavigation } from "../lib/navigation";
+import { withBase } from "../lib/paths";
+import { themeLabel } from "../scripts/theme-core";
+
+const currentYear = Math.max(site.startYear, new Date().getFullYear());
+const yearRange =
+  currentYear > site.startYear ? `${site.startYear}–${currentYear}` : String(site.startYear);
+const initialTheme = theme.defaultMode === "system" ? "system" : theme.defaultMode;
+const initialEffects = theme.decorativeEffects ? "on" : "off";
+---
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="site-footer__grid">
+      <div class="footer-brand">
+        <a class="footer-brand__link" href={withBase("/")} aria-label={`${site.name} 首页`}>
+          <span class="footer-brand__mark">
+            <BrandMark size={27} />
+          </span>
+          <span class="footer-brand__name">{site.name}</span>
+        </a>
+        <p class="footer-brand__tagline">{footer.tagline}</p>
+        <p class="footer-brand__byline">
+          <span aria-hidden="true">by</span> {profile.displayName}
+          <span aria-hidden="true">·</span>
+          <span>@{profile.handle}</span>
+        </p>
+      </div>
+
+      <div class="footer-column">
+        <h2 class="footer-column__title">目录</h2>
+        <ul class="footer-links">
+          {
+            primaryNavigation.map((item) => (
+              <li>
+                <a class="footer-link" href={withBase(item.href)}>
+                  {item.label}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+
+      <div class="footer-column">
+        <h2 class="footer-column__title">连接</h2>
+        <ul class="footer-links">
+          {
+            social.items.map((item) => (
+              <li>
+                <a
+                  class="footer-link footer-link--external"
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Icon name={item.icon} size={15} />
+                  <span>{item.label}</span>
+                  <Icon name="arrow-up-right" size={13} />
+                </a>
+              </li>
+            ))
+          }
+          <li>
+            <a
+              class="footer-link footer-link--external"
+              href={site.repository}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span>source</span>
+              <Icon name="arrow-up-right" size={13} />
+            </a>
+          </li>
+        </ul>
+      </div>
+
+      <div class="footer-terminal" aria-label="站点状态">
+        <p class="footer-terminal__prompt" aria-hidden="true">
+          <span>$</span> site.status
+        </p>
+        <dl class="footer-terminal__list">
+          <div>
+            <dt>render</dt>
+            <dd>static</dd>
+          </div>
+          <div>
+            <dt>theme</dt>
+            <dd data-theme-status>{initialTheme}</dd>
+          </div>
+          <div>
+            <dt>effects</dt>
+            <dd data-effects-status>{initialEffects}</dd>
+          </div>
+          <div>
+            <dt>preference</dt>
+            <dd data-theme-preference-status>{themeLabel(theme.defaultMode)}</dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+
+    <div class="site-footer__bottom">
+      <p>© {yearRange} {site.name}</p>
+      <p class="site-footer__build">
+        built with <a href="https://astro.build/" target="_blank" rel="noopener noreferrer">Astro</a>
+        <span aria-hidden="true">·</span>
+        versioned in Git
+      </p>
+    </div>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    position: relative;
+    border-top: 1px solid var(--border);
+    padding-block: clamp(2.4rem, 5vw, 3.6rem) 1.5rem;
+    color: var(--muted);
+  }
+
+  .site-footer__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(7rem, 0.7fr)) minmax(12rem, 1fr);
+    gap: clamp(1.5rem, 4vw, 3.5rem);
+    align-items: start;
+  }
+
+  .footer-brand__link {
+    display: inline-flex;
+    min-height: 2.5rem;
+    align-items: center;
+    gap: 0.55rem;
+    border-radius: var(--radius-sm);
+    color: var(--text);
+  }
+
+  .footer-brand__mark {
+    color: var(--accent);
+  }
+
+  .footer-brand__name {
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+
+  .footer-brand__tagline {
+    max-width: 30ch;
+    margin-top: 0.75rem;
+    color: var(--muted);
+    font-size: 0.88rem;
+    line-height: 1.75;
+  }
+
+  .footer-brand__byline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 0.55rem;
+    color: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 0.69rem;
+  }
+
+  .footer-column__title {
+    margin-bottom: 0.75rem;
+    color: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 0.67rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .footer-links {
+    display: grid;
+    justify-items: start;
+    gap: 0.15rem;
+  }
+
+  .footer-link {
+    display: inline-flex;
+    min-height: 2.25rem;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.25rem 0.1rem;
+    border-radius: 0.3rem;
+    color: var(--muted);
+    font-size: 0.86rem;
+    transition: color 150ms ease;
+  }
+
+  .footer-link:hover {
+    color: var(--accent-strong);
+  }
+
+  .footer-link--external {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+  }
+
+  .footer-terminal {
+    min-width: 0;
+    padding: 0.9rem 1rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    font-family: var(--font-mono);
+  }
+
+  .footer-terminal__prompt {
+    margin-bottom: 0.55rem;
+    color: var(--subtle);
+    font-size: 0.69rem;
+  }
+
+  .footer-terminal__prompt span {
+    color: var(--accent);
+  }
+
+  .footer-terminal__list {
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  .footer-terminal__list div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    font-size: 0.68rem;
+  }
+
+  .footer-terminal__list dt {
+    color: var(--subtle);
+  }
+
+  .footer-terminal__list dd {
+    color: var(--accent);
+    text-align: right;
+  }
+
+  .site-footer__bottom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem 1.5rem;
+    margin-top: clamp(2rem, 5vw, 3rem);
+    padding-top: 1.15rem;
+    border-top: 1px solid var(--border);
+    color: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    line-height: 1.7;
+  }
+
+  .site-footer__build a {
+    color: var(--muted);
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 0.2em;
+  }
+
+  .site-footer__build a:hover {
+    color: var(--accent-strong);
+  }
+
+  @media (max-width: 56rem) {
+    .site-footer__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .footer-terminal {
+      grid-column: 1 / -1;
+      max-width: 28rem;
+    }
+  }
+
+  @media (max-width: 34rem) {
+    .site-footer__grid {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 1.75rem 1.25rem;
+    }
+
+    .footer-brand {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

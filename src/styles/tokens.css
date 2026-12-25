@@ -1,0 +1,100 @@
+:root {
+  color-scheme: light;
+
+  --bg: #f3f0e7;
+  --bg-soft: #eae6da;
+  --surface: #fbfaf5;
+  --surface-2: #f1eee4;
+  --surface-3: #e8e4d8;
+  --border: rgba(20, 60, 45, 0.14);
+  --border-strong: rgba(11, 92, 66, 0.3);
+  --text: #10261d;
+  --muted: #4c6458;
+  --subtle: #6c8076;
+  --accent: #0c7355;
+  --accent-strong: #07503c;
+  --accent-contrast: #f5fff9;
+  --accent-soft: rgba(12, 115, 85, 0.09);
+  --accent-line: rgba(12, 115, 85, 0.32);
+  --grid: rgba(13, 73, 53, 0.065);
+  --glow: rgba(22, 150, 105, 0.14);
+  --shadow: 0 24px 70px rgba(35, 52, 43, 0.12), 0 2px 8px rgba(35, 52, 43, 0.05);
+  --header-bg: rgba(243, 240, 231, 0.84);
+  --selection: rgba(12, 115, 85, 0.19);
+  --scrollbar: rgba(11, 80, 59, 0.28);
+  --code-bg: #ece8dc;
+
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", "Noto Sans SC", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", "Noto Sans SC", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: "Cascadia Code", "Cascadia Mono", "SFMono-Regular", Consolas,
+    "Liberation Mono", monospace;
+
+  --max-width: 72rem;
+  --gutter: clamp(1.25rem, 4vw, 2.5rem);
+  --radius-sm: 0.5rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.25rem;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #06100c;
+  --bg-soft: #091811;
+  --surface: #0b1a14;
+  --surface-2: #0f2219;
+  --surface-3: #132b20;
+  --border: rgba(146, 235, 195, 0.13);
+  --border-strong: rgba(132, 242, 196, 0.3);
+  --text: #e8f4ed;
+  --muted: #9bb5a7;
+  --subtle: #748e80;
+  --accent: #77edbf;
+  --accent-strong: #b2ffe1;
+  --accent-contrast: #052116;
+  --accent-soft: rgba(119, 237, 191, 0.09);
+  --accent-line: rgba(119, 237, 191, 0.34);
+  --grid: rgba(126, 235, 191, 0.06);
+  --glow: rgba(75, 220, 166, 0.16);
+  --shadow: 0 30px 90px rgba(0, 0, 0, 0.46), 0 2px 8px rgba(0, 0, 0, 0.22);
+  --header-bg: rgba(6, 16, 12, 0.8);
+  --selection: rgba(119, 237, 191, 0.24);
+  --scrollbar: rgba(119, 237, 191, 0.3);
+  --code-bg: #0a1712;
+}
+
+/*
+ * Without JavaScript there is no data-theme attribute yet.
+ * In that case the dark palette follows the operating-system preference.
+ */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+
+    --bg: #06100c;
+    --bg-soft: #091811;
+    --surface: #0b1a14;
+    --surface-2: #0f2219;
+    --surface-3: #132b20;
+    --border: rgba(146, 235, 195, 0.13);
+    --border-strong: rgba(132, 242, 196, 0.3);
+    --text: #e8f4ed;
+    --muted: #9bb5a7;
+    --subtle: #748e80;
+    --accent: #77edbf;
+    --accent-strong: #b2ffe1;
+    --accent-contrast: #052116;
+    --accent-soft: rgba(119, 237, 191, 0.09);
+    --accent-line: rgba(119, 237, 191, 0.34);
+    --grid: rgba(126, 235, 191, 0.06);
+    --glow: rgba(75, 220, 166, 0.16);
+    --shadow: 0 30px 90px rgba(0, 0, 0, 0.46), 0 2px 8px rgba(0, 0, 0, 0.22);
+    --header-bg: rgba(6, 16, 12, 0.8);
+    --selection: rgba(119, 237, 191, 0.24);
+    --scrollbar: rgba(119, 237, 191, 0.3);
+    --code-bg: #0a1712;
+  }
+}

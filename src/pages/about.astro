@@ -1,0 +1,340 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { site } from "../lib/config";
+
+const repositoryUrl = site.repository;
+const issuesUrl = `${site.repository}/issues`;
+---
+
+<BaseLayout title="关于本站" description="了解 Onion Blog 的当前进度、搭建原则，以及个人资料占位说明。">
+  <div class="container about">
+    <header class="about__header">
+      <p class="eyebrow">
+        <span class="eyebrow__mark" aria-hidden="true"></span>
+        ABOUT / THIS SITE
+      </p>
+      <h1>
+        先有清楚的骨架，
+        <span>再有耐看的内容。</span>
+      </h1>
+      <p class="about__lead">
+        Onion Blog 是一个个人技术博客与开发者作品集。它正在按阶段搭建：先打地基，再逐块放入文章、项目和链接。
+      </p>
+    </header>
+
+    <div class="about__grid">
+      <article class="about__body">
+        <section class="about-section" aria-labelledby="progress-title">
+          <p class="section-number" aria-hidden="true">01</p>
+          <h2 id="progress-title">现在到哪一步</h2>
+          <p>
+            第三阶段的系统架构已经定稿，第四阶段的基础工程也已完成：站点可以静态构建、路由可用、主题可以切换，页面在窄屏上保持完整。
+          </p>
+          <p>
+            文章、项目、友链、导航、搜索和管理后台尚未实现；它们会在各自阶段完成并验收。
+          </p>
+        </section>
+
+        <aside class="notice" aria-label="资料占位说明">
+          <span class="notice__label">PLACEHOLDER / 占位资料</span>
+          <p>
+            <strong>个人资料尚未提供。</strong>
+            页面中的昵称、简介、技术方向和技能标签为占位内容，不代表真实经历、能力或项目经历。
+          </p>
+        </aside>
+
+        <section class="about-section" aria-labelledby="principles-title">
+          <p class="section-number" aria-hidden="true">02</p>
+          <h2 id="principles-title">本站的原则</h2>
+          <ul class="about-principles">
+            <li>
+              <span aria-hidden="true">01</span>
+              <div>
+                <h3>静态优先</h3>
+                <p>能在构建时完成的，不留给访客的浏览器。</p>
+              </div>
+            </li>
+            <li>
+              <span aria-hidden="true">02</span>
+              <div>
+                <h3>内容可追溯</h3>
+                <p>文章、配置和图片以 Git 为源，每次发布都有明确的提交记录。</p>
+              </div>
+            </li>
+            <li>
+              <span aria-hidden="true">03</span>
+              <div>
+                <h3>清晰且克制</h3>
+                <p>排版服务于阅读；装饰可以关闭，减少动态的系统偏好始终被尊重。</p>
+              </div>
+            </li>
+          </ul>
+        </section>
+
+        <section class="about-section" aria-labelledby="next-title">
+          <p class="section-number" aria-hidden="true">03</p>
+          <h2 id="next-title">接下来</h2>
+          <p>
+            当内容模块与后台完成后，这里会被替换成一份真实的自我介绍；在此之前，先用清晰的占位代替虚构。
+          </p>
+        </section>
+      </article>
+
+      <aside class="about__aside" aria-label="站点档案">
+        <div class="spec-card">
+          <div class="spec-card__head">
+            <span class="status-dot" aria-hidden="true"></span>
+            <p>site.spec</p>
+          </div>
+          <dl>
+            <div>
+              <dt>version</dt>
+              <dd>0.1.0 / foundation</dd>
+            </div>
+            <div>
+              <dt>generator</dt>
+              <dd>Astro static build</dd>
+            </div>
+            <div>
+              <dt>source</dt>
+              <dd>
+                <a href={repositoryUrl} target="_blank" rel="noopener noreferrer">GitHub 仓库 ↗</a>
+              </dd>
+            </div>
+            <div>
+              <dt>feedback</dt>
+              <dd>
+                <a href={issuesUrl} target="_blank" rel="noopener noreferrer">Issues ↗</a>
+              </dd>
+            </div>
+            <div>
+              <dt>analytics</dt>
+              <dd>none</dd>
+            </div>
+            <div>
+              <dt>tracking</dt>
+              <dd>none</dd>
+            </div>
+          </dl>
+          <p class="spec-card__note">
+            当前没有接入访问统计或追踪脚本。
+          </p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  .about__header {
+    max-width: 48rem;
+  }
+
+  .about__header h1 {
+    margin-top: 1.15rem;
+    font-family: var(--font-display);
+    font-size: clamp(2.3rem, 5.2vw, 4.45rem);
+    font-weight: 680;
+    letter-spacing: -0.045em;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+
+  .about__header h1 span {
+    display: block;
+    color: var(--accent);
+  }
+
+  .about__lead {
+    max-width: 38rem;
+    margin-top: 1.35rem;
+    color: var(--muted);
+    font-size: clamp(1rem, 1.25vw, 1.08rem);
+    line-height: 1.9;
+  }
+
+  .about__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 19.5rem);
+    align-items: start;
+    gap: clamp(2.2rem, 6vw, 5rem);
+    margin-top: clamp(2.8rem, 6vw, 4.4rem);
+  }
+
+  .about__body {
+    display: grid;
+    gap: 2.4rem;
+    max-width: 44rem;
+  }
+
+  .about-section {
+    display: grid;
+    gap: 0.85rem;
+  }
+
+  .section-number {
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.13em;
+  }
+
+  .about-section h2 {
+    font-family: var(--font-display);
+    font-size: clamp(1.45rem, 2.6vw, 1.85rem);
+    font-weight: 650;
+    letter-spacing: -0.03em;
+    line-height: 1.25;
+  }
+
+  .about-section p {
+    color: var(--muted);
+    font-size: 0.97rem;
+    line-height: 1.95;
+  }
+
+  .notice {
+    display: grid;
+    gap: 0.45rem;
+    padding: 1.05rem 1.15rem;
+    border-left: 2px solid var(--accent);
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    background: var(--accent-soft);
+  }
+
+  .notice__label {
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+  }
+
+  .notice p {
+    color: var(--muted);
+    font-size: 0.9rem;
+    line-height: 1.85;
+  }
+
+  .notice strong {
+    color: var(--text);
+    font-weight: 650;
+  }
+
+  .about-principles {
+    display: grid;
+    margin-top: 0.25rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .about-principles li {
+    display: flex;
+    gap: 0.95rem;
+    padding-block: 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .about-principles li > span {
+    padding-top: 0.22rem;
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+  }
+
+  .about-principles h3 {
+    margin-bottom: 0.2rem;
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 640;
+    letter-spacing: -0.015em;
+  }
+
+  .about-principles p {
+    color: var(--muted);
+    font-size: 0.9rem;
+    line-height: 1.8;
+  }
+
+  .about__aside {
+    position: sticky;
+    top: 6.2rem;
+  }
+
+  .spec-card {
+    padding: 1.05rem 1.1rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+
+  .spec-card__head {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding-bottom: 0.8rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.04em;
+  }
+
+  .spec-card dl {
+    display: grid;
+    gap: 0;
+    margin-top: 0.35rem;
+  }
+
+  .spec-card dl > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 0.62rem;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 0.67rem;
+    line-height: 1.6;
+  }
+
+  .spec-card dt {
+    color: var(--subtle);
+  }
+
+  .spec-card dd {
+    color: var(--accent);
+    text-align: right;
+  }
+
+  .spec-card dd a {
+    color: var(--accent-strong);
+    text-decoration: underline;
+    text-decoration-color: var(--accent-line);
+    text-underline-offset: 0.22em;
+  }
+
+  .spec-card dd a:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .spec-card__note {
+    margin-top: 0.85rem;
+    color: var(--subtle);
+    font-size: 0.76rem;
+    line-height: 1.75;
+  }
+
+  @media (max-width: 56rem) {
+    .about__grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .about__aside {
+      position: static;
+      max-width: 25rem;
+    }
+  }
+</style>

@@ -1,0 +1,148 @@
+---
+import Icon from "../components/Icon.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { withBase } from "../lib/paths";
+---
+
+<BaseLayout title="页面不存在" description="没有找到这个页面，可能是链接改变或地址有误。" noindex>
+  <section class="not-found container" aria-labelledby="not-found-title">
+    <p class="eyebrow">
+      <span class="eyebrow__mark" aria-hidden="true"></span>
+      404 / NOT FOUND
+    </p>
+    <h1 id="not-found-title">这条路径没有内容。</h1>
+    <p class="not-found__lead">
+      链接可能已经改变，或者这个地址从未存在过。回到首页，或者从“关于”重新出发。
+    </p>
+
+    <div class="terminal" role="group" aria-label="终端风格的错误提示">
+      <div class="terminal__bar" aria-hidden="true">
+        <span class="terminal__dots"><span></span><span></span><span></span></span>
+        <span>not-found.log</span>
+      </div>
+      <div class="terminal__body">
+        <p><span class="terminal__prompt">$</span> open ./this-page</p>
+        <p class="terminal__muted">ENOENT: no such page</p>
+        <p>
+          <span class="terminal__prompt">$</span> find ./here
+          <span class="terminal__muted">→ 0 results</span>
+        </p>
+      </div>
+    </div>
+
+    <div class="not-found__actions">
+      <a class="button button--primary" href={withBase("/")}>
+        返回首页
+        <Icon name="arrow-right" size={18} />
+      </a>
+      <a class="button button--ghost" href={withBase("/about/")}>
+        了解本站
+        <Icon name="arrow-up-right" size={17} />
+      </a>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .not-found {
+    display: grid;
+    max-width: 46rem;
+    justify-items: start;
+    gap: 1.15rem;
+    margin-left: max(var(--gutter), calc((100% - var(--max-width)) / 2));
+    padding-block: clamp(0.5rem, 5vw, 3rem);
+  }
+
+  .not-found h1 {
+    max-width: 38rem;
+    margin-top: 0.3rem;
+    font-family: var(--font-display);
+    font-size: clamp(2.35rem, 5.5vw, 4.6rem);
+    font-weight: 680;
+    letter-spacing: -0.045em;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+
+  .not-found__lead {
+    max-width: 34rem;
+    color: var(--muted);
+    font-size: 1rem;
+    line-height: 1.9;
+  }
+
+  .terminal {
+    width: min(100%, 29rem);
+    margin-top: 0.5rem;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    font-family: var(--font-mono);
+  }
+
+  .terminal__bar {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.65rem 0.9rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--subtle);
+    font-size: 0.65rem;
+  }
+
+  .terminal__dots {
+    display: inline-flex;
+    gap: 0.27rem;
+  }
+
+  .terminal__dots span {
+    width: 0.36rem;
+    height: 0.36rem;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+
+  .terminal__dots span:nth-child(2) {
+    opacity: 0.55;
+  }
+
+  .terminal__dots span:nth-child(3) {
+    opacity: 0.28;
+  }
+
+  .terminal__body {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.95rem 1rem 1rem;
+    color: var(--muted);
+    font-size: 0.76rem;
+    line-height: 1.7;
+  }
+
+  .terminal__prompt {
+    color: var(--accent);
+  }
+
+  .terminal__muted {
+    color: var(--subtle);
+  }
+
+  .not-found__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+    margin-top: 0.45rem;
+  }
+
+  @media (max-width: 30rem) {
+    .not-found__actions {
+      width: 100%;
+    }
+
+    .not-found__actions .button {
+      flex: 1 1 100%;
+    }
+  }
+</style>

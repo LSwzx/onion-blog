@@ -1,0 +1,29 @@
+{
+  "name": "onion-blog",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "个人技术博客与开发者作品集网站",
+  "packageManager": "pnpm@11.24.0",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "astro dev --host 127.0.0.1",
+    "build": "astro build",
+    "preview": "astro preview --host 127.0.0.1",
+    "check": "astro check",
+    "test": "node --test tests/theme-core.test.ts tests/config-schema.test.ts",
+    "test:e2e": "node tests/phase4-acceptance.mjs"
+  },
+  "dependencies": {
+    "astro": "7.5.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@types/node": "^24.19.5",
+    "playwright-core": "1.66.1",
+    "typescript": "6.0.3"
+  }
+}
