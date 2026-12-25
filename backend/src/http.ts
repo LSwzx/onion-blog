@@ -46,6 +46,7 @@ export function errorResponse(
   extras: Omit<ErrorExtras, "headers"> = {},
 ): Response {
   const headers = new Headers(JSON_SECURITY_HEADERS);
+  headers.set("content-type", "application/json; charset=utf-8");
   const body = {
     ok: false,
     error: {

@@ -1,6 +1,6 @@
 # Onion Blog
 
-个人技术博客与开发者作品集网站。当前已完成到**第八阶段：SEO、RSS/Sitemap 与评论准备**（含第六阶段管理后台、第七阶段安全后端）；仍处于本地开发与验收阶段，尚未部署到 GitHub Pages / Cloudflare，真实 GitHub App OAuth 与 Giscus 评论服务也尚未完成实机配置。
+个人技术博客与开发者作品集网站。当前已完成阶段一至八，并进入**第九阶段上线**：公开站已部署到 <https://lswzx.github.io/onion-blog/>，管理 Worker 已部署到 <https://onion-blog-admin.simonwang2009.workers.dev>，Giscus 评论已启用。管理后台的 GitHub App OAuth 凭据尚待配置，因此 Worker 管理员登录还未完成线上验收。
 
 ## 当前已有内容
 
@@ -26,7 +26,7 @@
 - **结构化数据**：首页/公开页 `WebSite`、文章 `BlogPosting`、项目详情 `CreativeWork`、文章/项目面包屑 `BreadcrumbList`；JSON-LD 对 `<` 与行分隔符做安全序列化。
 - **隐私**：新增 `/privacy/` 隐私说明，页脚与关于页链接到它；搜索页与 404 明确 noindex。
 - **Giscus 评论组件**：文章详情与项目详情页可渲染评论区；必须由访客点击“加载评论”后才创建 `https://giscus.app/client.js` 脚本并连接 GitHub，加载前没有任何 Giscus 请求。配置已填好仓库 ID 与 Announcements 分类 ID。
-- **当前评论状态**：GitHub Discussions 已开启，但 **Giscus GitHub App 尚未安装**（`giscus.app/api/discussions` 返回 “giscus is not installed on this repository”），因此 `config/comments.json` 的 `enabled` 保持 `false`；评论区代码、启用路径与第三方披露已在本机验证，真实评论尚无实机验收。
+- **当前评论状态**：GitHub Discussions 与 Giscus GitHub App 已启用，`config/comments.json` 的 `enabled` 已为 `true`；本地与线上文章页均已验证点击“加载评论”后出现 Giscus 评论区与“使用 GitHub 登录”入口。尚未实际登录并发布一条测试评论。
 
 ### 管理后台与 Worker（阶段六/七）
 
@@ -36,7 +36,7 @@
 - **Cloudflare Worker**：`backend/` 实现 GitHub App 用户 OAuth（PKCE S256 + state + 浏览器 nonce）、AES-256-GCM 加密 Access Token、DO 会话与一次性 state、GitHub 数字 ID allowlist、Origin/CSRF 校验、限流、幂等键、Git Data API 原子提交（单父提交、`force: false`）、审计 outbox、图片签名/结构校验与 SVG 服务端白名单清理。
 - **内容事实源**：文章、配置、图片与审计都在 GitHub；Durable Object（SQLite）只保存短生命周期安全状态。回收站记录位于 `content/.trash/`；审计位于独立的 `system-audit` 分支。
 - **图片**：浏览器先把 JPG/PNG/静态 WebP 用 Canvas 转为体积更小的 WebP（最长边 2400px、质量 0.82）；GIF 与动画 WebP 保留原字节；SVG 由服务端清理后保存。单张原图上限 5 MB，服务端独立校验文件头/结构。
-- **状态**：部署 workflow、真实 Worker 部署、真实 GitHub App OAuth、Giscus 应用安装与线上安全验收仍属于第九阶段及外部配置，**尚未完成**。
+- **状态**：GitHub Pages workflow、Pages 与 Worker 已真实部署；第九阶段仍需完成 Worker 登录用 GitHub App 的创建/安装、Client ID/Secret 的 Worker Secret 配置、真实管理员 OAuth 登录与线上写入验收。
 
 ## 当前内容是示例
 
@@ -53,7 +53,7 @@
 
 - 仓库当前是 **public**：未发布草稿不会进入公开构建、搜索、RSS 与 Sitemap，但草稿、回收站、审计和 Git 历史都能被能读取仓库的人看到。不要把真正敏感的草稿写入仓库。
 - 昵称 `Onion`、简介、技术方向与技能标签均为占位，不代表真实经历、能力或项目。
-- 目前**没有线上部署、真实 Worker、真实 GitHub App OAuth、访问统计或真实 Actions 部署**；GitHub Discussions 已开启，但 Giscus 应用未安装，因此评论保持禁用。本机验收使用模拟 GitHub/OAuth 与 Wrangler local；真实 OAuth/部署未实机验证。
+- 已有真实 GitHub Pages、Cloudflare Worker、GitHub Actions 部署与 Giscus 评论组件；仍**没有 Worker 登录用 GitHub App OAuth 凭据/登录验收、访问统计、真实管理员写入或真实上传验收**。Worker 当前 `/api/health` 的 `oauthConfigured` 为 `false`；本机后台验收仍使用模拟 GitHub/OAuth 与 Wrangler local。
 - RSS、Sitemap、robots、canonical、OG/Twitter、JSON-LD 与隐私页面均由构建生成并通过本机验收；RSS/Sitemap 中的 URL 使用 `config/site.json` 的项目子路径。当前示例文章封面是 SVG，不能可靠作为社交卡片，因此文章 OG 图回退到默认 PNG；以后上传的 JPG/PNG/WebP 封面会直接作为 OG 图。
 - 评论区需要访客主动点击才加载 Giscus 与 GitHub，它是唯一的第三方评论路径；订阅 RSS 本身不包含统计追踪。隐私说明不能宣称“全站完全没有第三方请求”，真实全貌见 `/privacy/`。
 - Workers Free 的 10ms CPU、内存和子请求预算没有在真实 Cloudflare 测量；5 MB 图片上传与最坏情况 SVG 仍可能超出限制。浏览器优化、SVG 清理的实际路径已通过本机验收；若真实限制不合格，预定备选是 GitHub Actions 服务端优化，而不是启用付费服务。
@@ -84,7 +84,7 @@ pnpm test:phase5         # 第五阶段内容模块与搜索验收
 pnpm test:phase8         # 第八阶段：自建静态服务器，构建并验收 RSS/Sitemap/SEO/Giscus 启用路径
 ```
 
-`test:phase8` 会自行执行构建、启动临时静态服务器并在结束时恢复 `config/comments.json` 与禁用的最终构建；它用路由拦截替换 Giscus 脚本以验证懒加载，不会真实连接 Giscus。默认使用已安装的 Chrome channel；如使用 Edge 可先设置 `$env:PLAYWRIGHT_CHANNEL = "msedge"`。脚本不下载浏览器，只在本机启动 Chromium 系浏览器。验收截图写入 `docs/assets/phase-04/`、`docs/assets/phase-05/`、`docs/assets/phase-06-07/` 与 `docs/assets/phase-08/`。
+`test:phase8` 会自行执行构建、启动临时静态服务器，并在测试中临时切换 `config/comments.json` 的 `enabled` 值（先禁用做正常 SEO 检查，再启用验证懒加载门禁），结束时恢复原始配置并重建。它用路由拦截替换 Giscus 脚本验证懒加载，不会真实连接 Giscus；另外有单独的线上实测记录。默认使用已安装的 Chrome channel；如使用 Edge 可先设置 `$env:PLAYWRIGHT_CHANNEL = "msedge"`。脚本不下载浏览器，只在本机启动 Chromium 系浏览器。验收截图写入 `docs/assets/phase-04/`、`docs/assets/phase-05/`、`docs/assets/phase-06-07/` 与 `docs/assets/phase-08/`。
 
 ### 管理后台 / Worker 本机开发
 
@@ -111,5 +111,6 @@ pnpm test:phase6-7       # 自动启动模拟 GitHub/OAuth + wrangler dev --loca
 - [阶段五核心内容模块开发报告](docs/stage-05-content-modules-report.md)
 - [阶段六/七管理后台与安全后端报告](docs/stage-06-07-admin-security-report.md)
 - [阶段八 SEO、RSS/Sitemap 与评论准备报告](docs/stage-08-seo-feeds-comments-report.md)
+- [阶段九部署与线上验收报告（进行中）](docs/stage-09-deployment-and-live-acceptance-report.md)
 
-阶段八完成后停止；第九阶段的 Pages/Worker 实际部署、GitHub App 与 Giscus 应用安装、线上安全验收尚未开始。
+第九阶段已完成 Pages 与 Worker 实际部署、Giscus 应用启用和公开站线上验收；剩余 Worker 登录用 GitHub App OAuth 凭据配置及线上管理员验收。没有开始第十阶段。

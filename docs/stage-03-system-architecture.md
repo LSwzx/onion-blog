@@ -17,7 +17,7 @@
 | D4 | 管理界面和 API **同源部署在 Worker 源**；公开博客仍在 GitHub Pages。 | 默认 `*.github.io` 与 `*.workers.dev` 跨站，HttpOnly 会话 Cookie 不可靠。后台是独立入口但同一套视觉与前端代码；从公开站链接到 Worker 管理地址。未来有自定义域名时可把入口迁移到自定义域，不改变 API 语义。 |
 | D5 | 使用 **GitHub App 用户授权**，走 GitHub OAuth 2.0 Web Flow。 | App 只安装到 `LSwzx/onion-blog`，权限按需设为 Contents 读写、Actions 只读（及必要的最小权限）；令牌为短期用户访问令牌。比 OAuth App 的粗粒度 repo scope 更小。仍以不可变 GitHub 数字用户 ID 做服务端 allowlist。 |
 | D6 | “永久删除”定义为 **从默认分支移除并由站点/搜索/RSS/Sitemap 清除**；不承诺抹除 Git 历史中的旧对象。 | 保持 Git 审计、可恢复性和协作安全。若要“历史也完全不可读”，必须在 D1 上改为私有内容仓，并单独设计历史清理；不在首版范围内。 |
-| D7 | 评论采用 Giscus，使用当前公开仓库的 Discussions；懒加载并更新隐私说明。 | GitHub Discussions 已于 2026-12-25 开启，仓库/Announcements 分类 ID 已写入配置。Giscus GitHub App 仍未安装（giscus.app API 返回 `giscus is not installed on this repository`），因此评论保持 `enabled:false`。访客登录评论属于 GitHub 第三方处理，隐私说明不能写“无任何第三方 Cookie”。 |
+| D7 | 评论采用 Giscus，使用当前公开仓库的 Discussions；懒加载并更新隐私说明。 | GitHub Discussions 与 Giscus GitHub App 已于 2026-12-25 开启/安装，仓库/Announcements 分类 ID 已写入配置，`enabled:true`。公开站文章页的线上匿名加载已实测，点击前不会请求第三方；尚未实际登录发表评论。访客登录评论属于 GitHub 第三方处理，隐私说明不能写“无任何第三方 Cookie”。 |
 | D8 | 接受 GitHub Pages 项目站点子路径 `https://lswzx.github.io/onion-blog/`，所有站内 URL 通过统一 base 助手生成。 | 与免费项目站点一致；RSS 实际地址为 `/onion-blog/rss.xml`。以后改自定义域或用户站根目录时只改 `site.url` / `site.base` 及验证，不把根路径写死到组件里。 |
 
 ### 3.1.1 不变量（设计与实现都必须满足）
@@ -236,9 +236,9 @@ cover: ""              # 可空，不强制配图
 | `config/social.json` | 社交入口 | 已实现；目前只有已知 GitHub |
 | `config/footer.json` | 页脚标语 | 已实现 |
 | `config/seo.json` | 默认标题、描述模板、Twitter Card | 阶段八完成：canonical、OG/Twitter 图片、文章元数据、JSON-LD 与 RSS/Sitemap 发现；当前 Twitter Card 为 `summary_large_image` |
-| `config/comments.json` | Giscus 仓库、分类、映射等 | 仓库/分类 ID 已填；Schema 要求启用时必须有完整 ID；Giscus App 未安装，`enabled:false` |
+| `config/comments.json` | Giscus 仓库、分类、映射等 | 仓库/分类 ID 已填；Schema 要求启用时必须有完整 ID；Giscus App 已安装，`enabled:true`；匿名线上加载已验证，发表评论未验证 |
 
-所有 JSON 经共享 Zod Schema 解析；错误包含文件名、字段路径和中文原因。阶段四的构建期解析会在错误时直接终止构建、不生成新产物；不能把无效配置悄悄替换成默认值继续部署。“保留上一线上版本”依赖部署不替换旧版本，需在阶段九实测确认，当前尚未部署验证。
+所有 JSON 经共享 Zod Schema 解析；错误包含文件名、字段路径和中文原因。阶段四的构建期解析会在错误时直接终止构建、不生成新产物；不能把无效配置悄悄替换成默认值继续部署。GitHub Pages 已通过 Actions 首次真实部署，但“构建失败时保留上一线上版本”的回退行为尚未专门实测。
 
 ### 3.4.4 图片与回收站
 
@@ -431,7 +431,7 @@ flowchart TB
     Wrangler["Wrangler local / vitest（后续）"]
   end
 
-  subgraph GHA["GitHub Actions（计划在阶段九实现，当前尚未创建）"]
+  subgraph GHA["GitHub Actions（Pages workflow 已运行；失败回退待测）"]
     Build["Web 静态构建<br/>astro check + astro build"]
     Upload["upload-pages-artifact"]
     DeployPages["deploy-pages<br/>environment: github-pages"]
@@ -449,9 +449,9 @@ flowchart TB
 
 - **本地：** 公开站使用 `pnpm dev`（`/onion-blog/` base）、`pnpm check`、`pnpm build`、`pnpm preview`、`pnpm test`；后台/Worker 使用 `pnpm build:admin`、`pnpm check:admin`、`pnpm check:backend`、`pnpm test:backend`、`pnpm --dir backend dev`。`pnpm test:phase6-7` 会自动构建后台、启动本机模拟 GitHub/OAuth 和 `wrangler dev --local`，以 Chrome 真实浏览器验收；不需要云端凭据，但需要先安装 Chrome 和 workerd 构建批准。
 - **预览/生产静态：** 采用 GitHub Actions 自定义构建和 Pages artifact 部署；公开仓库标准 runner 免费，且自定义工作流不受“每小时 10 次构建”的软限制。构建成功后才 deploy；失败保留现有站点，具体行为阶段九验收。
-- **Worker：** `backend/wrangler.jsonc` 已准备 Worker + Static Assets + SQLite Durable Object 迁移与本地开发配置，但**尚未部署到 Cloudflare**；没有真实 `CLOUDFLARE_API_TOKEN`/账户凭据。部署前仍需所有者创建 GitHub App、配置 Secrets/allowlist、执行 `wrangler deploy` 并保留本地验收结果。Workers Free 保持默认，未经批准不升 Paid、不启用按量付费产品。
+- **Worker：** `backend/wrangler.jsonc` 的 Worker + Static Assets + SQLite Durable Object 已通过 Wrangler OAuth 部署到 Cloudflare：<https://onion-blog-admin.simonwang2009.workers.dev>。已上传 `SESSION_ENCRYPTION_KEY` secret、配置数字 ID allowlist；尚未配置管理员登录用的 GitHub App Client ID/Secret，`/api/health` 仍为 `oauthConfigured:false`。Workers Free 保持默认，未经批准不升 Paid、不启用按量付费产品。
 - **域名：** 第一版用 `lswzx.github.io/onion-blog/` 和 `*.workers.dev`；自定义域仅作为后续可选步骤，不改代码中的根路径假设。将来如把 Pages 与 API 都用同一可注册域，能简化后台同源迁移，但当前 D4-B 不依赖它。
-- **Secrets 清单（Worker；全部不入库）：** `GITHUB_APP_CLIENT_ID`、`GITHUB_APP_CLIENT_SECRET`、`SESSION_ENCRYPTION_KEY`（base64 编码的 32 字节 AES 密钥）、`ADMIN_GITHUB_IDS`；非敏感变量包括 `GITHUB_REPOSITORY`、`GITHUB_BRANCH`、`AUDIT_BRANCH`、`GITHUB_OAUTH_BASE`、`GITHUB_API_BASE`、`SESSION_TTL_SECONDS`、`COOKIE_SECURE`。本地使用 `backend/.dev.vars`（已忽略），模板见 `.dev.vars.example`；Cloudflare 部署 token/account id 仅在 CI/CD 环境凭据中。当前阶段未创建任何真实 Secret，真实 OAuth/Worker 部署尚未验证。
+- **Secrets 清单（Worker）：** `GITHUB_APP_CLIENT_ID`、`GITHUB_APP_CLIENT_SECRET`、`SESSION_ENCRYPTION_KEY`（base64 编码的 32 字节 AES 密钥）；`SESSION_ENCRYPTION_KEY` 已上传，前两项仍待 GitHub App 创建后配置。`ADMIN_GITHUB_IDS` 当前放在 `wrangler.jsonc` 的非敏感变量中（数字 ID 不是密钥）；其他变量包括 `GITHUB_REPOSITORY`、`GITHUB_BRANCH`、`AUDIT_BRANCH`、`GITHUB_OAUTH_BASE`、`GITHUB_API_BASE`、`SESSION_TTL_SECONDS`、`COOKIE_SECURE`。本地使用 `backend/.dev.vars`（已忽略），模板见 `.dev.vars.example`；Cloudflare 凭据只在本机 Wrangler OAuth 存储中，不入库、不写日志。
 - **GitHub App 权限：** 安装目标仅限本仓库；Contents: Read and write；Actions: Read（读取工作流状态）；Metadata 只读随附。若使用审核分支需要 Contents 写，仍由同一权限覆盖。不开 Workflows 写权限，Worker 路径校验拒绝 `.github/**`。
 - **费用：** 静态托管与公开仓 Actions 免费；Workers Free + DO Free 额度见阶段一/二报告，超限是报错/限流而不是自动扣费。KV 不用于关键会话。域名费用（若未来使用）不是当前支出。
 
@@ -492,6 +492,6 @@ flowchart TB
 3. **D3 的浏览器优化已有本机原型，但真实 Workers Free 限制未实测**：浏览器用 Canvas 将 JPG/PNG/静态 WebP 转成体积更小的 WebP（最大边 2400px，质量 0.82）；GIF/动画 WebP 保留原字节；SVG 由服务端清理。本机验收用约 1.7MB 的 PNG 生成约 27KB 的 WebP。5MB 原始文件、最坏 SVG、CPU 10ms/内存和真实 Workers Free 限制尚未在 Cloudflare 实测；若不合格，再走预定的 GitHub Actions 异步优化路线，不启用付费。
 4. **搜索索引规模**：阶段五选用 MiniSearch 结构化索引并通过样例与中文/跨模块验收；当文章正文继续增长时，需要评估分片/延迟加载以控制首包体积。当前没有第三方搜索服务。
 5. **真实个人资料和内容未提供**：目前所有昵称以外资料为明确占位；不得在阶段五/八编造经历、能力或项目。
-6. **部署、OAuth 与 Giscus App 尚未配置**：没有发布到 GitHub Pages、没有真实 Cloudflare Worker、没有注册 Worker 所需的 GitHub App；GitHub Discussions 已于 2026-12-25 开启，`config/comments.json` 已有 repoId/categoryId，但 Giscus GitHub App 未安装，故评论区仍禁用。阶段八的 RSS、Sitemap、robots、完整 SEO、隐私说明与 Giscus 启用路径已在本机验证；真实 OAuth/部署/线上评论仍需所有者完成必要授权/Secret/应用安装后再验收，在这些步骤前不标记“已部署/已安全验证”。
+6. **部署、OAuth 与 Giscus 状态**：GitHub Pages 与 Cloudflare Worker 已真实部署；Giscus App 已安装并与公开评论开关一起上线（匿名加载已实测）。**Worker 登录用的 GitHub App 尚未创建/配置 Client ID/Secret，因此管理员真实 OAuth 登录与线上内容写入尚未验收。** 另有 Pages 构建失败保留旧版本、Worker Free 实测 CPU/内存/子请求、真实上传与审计分支写入等阶段九验证仍待完成。阶段八的 RSS、Sitemap、robots、完整 SEO、隐私说明与 Giscus 启用路径已在本机及公开站验证。
 
-阶段六/七/八已完成本机实现与验收；阶段九的 Pages/Worker 真实部署、GitHub App 与 Giscus App 安装、线上安全验收仍未执行。
+阶段六/七/八已完成本机实现与验收；阶段九已完成 Pages/Worker 部署与公开站线上验收，仍待 Worker 登录用 GitHub App 创建/OAuth、管理员线上写入和其余线上安全验收。
