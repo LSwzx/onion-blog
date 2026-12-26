@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { chromium } from "playwright-core";
@@ -10,6 +10,7 @@ const screenshotsDir = path.join(projectRoot, "docs", "assets", "phase-04");
 const browserChannel = process.env.PLAYWRIGHT_CHANNEL ?? "chrome";
 
 const pageUrl = (route = "") => new URL(route, baseURL).href;
+const homepage = JSON.parse(await readFile(path.join(projectRoot, "config", "homepage.json"), "utf8"));
 
 async function waitForTheme(page, expected) {
   await page.waitForFunction(
@@ -173,7 +174,8 @@ try {
   await page.goto(pageUrl(), { waitUntil: "networkidle" });
   assert.equal(await page.title(), "Onion Blog｜个人技术博客与开发者作品集");
   assert.equal(await page.locator("h1").isVisible(), true);
-  assert.match(await page.locator("h1").innerText(), /可以回看的东西/);
+  const heroText = await page.locator("h1").innerText();
+  assert.ok(heroText.includes(homepage.title) && heroText.includes(homepage.titleAccent));
   let appearance = await readAppearance(page);
   assert.deepEqual(
     {

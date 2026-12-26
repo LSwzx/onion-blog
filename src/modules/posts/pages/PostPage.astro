@@ -71,7 +71,7 @@ for (const heading of headings) {
   articleTags={entry.data.tags}
   jsonLd={structuredData}
 >
-  <article class="post" data-article>
+  <article class="post" data-article data-entry-id={entry.id}>
     <div class="reading-progress" aria-hidden="true">
       <span data-reading-progress></span>
     </div>

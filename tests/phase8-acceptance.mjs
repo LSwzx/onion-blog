@@ -14,7 +14,16 @@ const basePath = "/onion-blog/";
 const expectedOrigin = "https://lswzx.github.io";
 const expectedBase = `${expectedOrigin}${basePath}`;
 const browserChannel = process.env.PLAYWRIGHT_CHANNEL ?? "chrome";
-const publishedIds = ["building-onion-blog", "theme-system-notes", "markdown-reading-notes"];
+const publishedIds = [
+  "building-onion-blog",
+  "theme-system-notes",
+  "markdown-reading-notes",
+  "cxx-merge-sort",
+  "cxx-bigint-template",
+  "cpp-stl-containers",
+  "huffman-tree-notes",
+  "python-getting-started",
+];
 let checks = 0;
 
 function pass(label) {
@@ -193,7 +202,7 @@ try {
   assert.equal(allBuildFiles.some((filePath) => filePath.includes(`${path.sep}draft-roadmap${path.sep}`)), false);
   pass("build output contains no draft sentinel or draft route in any artifact");
 
-  assert.equal((rssText.match(/<item>/g) ?? []).length, 3);
+  assert.equal((rssText.match(/<item>/g) ?? []).length, publishedIds.length);
   assert.match(rssText, new RegExp(`<link>${expectedBase}</link>`));
   assert.equal(rssText.includes("draft-roadmap"), false);
   assert.equal(rssText.includes("DRAFT_ONLY"), false);
@@ -203,11 +212,12 @@ try {
   assert.match(rssText, /<language>zh-CN<\/language>/);
   assert.match(rssText, /<lastBuildDate>[^<]+<\/lastBuildDate>/);
   assert.match(rssText, /<pubDate>[^<]+<\/pubDate>/);
-  pass("rss.xml is a 3-item published-only feed with project-base links and stable metadata");
+  pass(`rss.xml is a ${publishedIds.length}-item published-only feed with project-base links and stable metadata`);
 
   const sitemapLocs = [...sitemapText.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
-  assert.equal(sitemapLocs.length, 11);
-  assert.equal(new Set(sitemapLocs).size, 11);
+  const expectedSitemapCount = publishedIds.length + 8;
+  assert.equal(sitemapLocs.length, expectedSitemapCount);
+  assert.equal(new Set(sitemapLocs).size, expectedSitemapCount);
   for (const loc of sitemapLocs) {
     assert.ok(loc.startsWith(expectedBase), `sitemap loc lacks project base: ${loc}`);
   }
@@ -226,7 +236,7 @@ try {
   ]) {
     assert.equal(sitemapLocs.includes(excluded), false, `sitemap should exclude ${excluded}`);
   }
-  pass("sitemap.xml lists the 11 public canonical pages and excludes search/noindex/drafts/admin");
+  pass(`sitemap.xml lists the ${expectedSitemapCount} public canonical pages and excludes search/noindex/drafts/admin`);
 
   assert.match(robotsText, /^User-agent: \*\nAllow: \/\n/);
   assert.ok(robotsText.includes(`Sitemap: ${expectedBase}sitemap.xml`));
@@ -385,8 +395,8 @@ try {
   assert.equal(xmlChecks.sitemapStatus, 200);
   assert.equal(xmlChecks.rssError, false);
   assert.equal(xmlChecks.sitemapError, false);
-  assert.equal(xmlChecks.rssItems, 3);
-  assert.equal(xmlChecks.sitemapUrls, 11);
+  assert.equal(xmlChecks.rssItems, publishedIds.length);
+  assert.equal(xmlChecks.sitemapUrls, expectedSitemapCount);
   pass("served rss.xml and sitemap.xml are well-formed XML with the expected item counts");
 
   const ogResponse = await page.evaluate(async (imageUrl) => {

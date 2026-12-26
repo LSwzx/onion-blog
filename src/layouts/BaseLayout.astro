@@ -5,6 +5,7 @@ import { profile, seo, site, theme } from "../lib/config";
 import { absoluteUrl, withBase } from "../lib/paths";
 import { serializeJsonLd, socialImageFor, websiteJsonLd } from "../lib/seo";
 import "../styles/global.css";
+import "../styles/field.css";
 
 interface Props {
   title?: string;
@@ -163,6 +164,7 @@ const structuredData = [...(noindex ? [] : [websiteJsonLd()]), ...jsonLd];
   <body>
     <a class="skip-link" href="#main-content">跳到主要内容</a>
     <div class="site-backdrop motion-decor" aria-hidden="true"></div>
+    <div class="field-layer" data-field-layer aria-hidden="true"></div>
     <div class="site-shell">
       <Header />
       <main id="main-content" class="site-main motion-decor" tabindex="-1">
@@ -170,5 +172,8 @@ const structuredData = [...(noindex ? [] : [websiteJsonLd()]), ...jsonLd];
       </main>
       <Footer />
     </div>
+    <script>
+      import "../scripts/reading-field";
+    </script>
   </body>
 </html>

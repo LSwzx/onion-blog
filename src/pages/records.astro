@@ -1,0 +1,59 @@
+---
+import QuietLayout from "../layouts/QuietLayout.astro";
+import { withBase } from "../lib/paths";
+---
+
+<QuietLayout title="记录">
+  <main
+    class="records"
+    data-records
+    data-home-url={withBase("/")}
+    data-log-url={withBase("data/record-a.json")}
+    data-reel-url={withBase("data/record-b.json")}
+  >
+    <div class="records__denied" data-records-denied hidden>
+      <p>&gt; access denied</p>
+    </div>
+
+    <div class="records__content" data-records-content hidden>
+      <header class="records__header">
+        <p class="records__kicker">ARCHIVE / NOTES</p>
+        <h1>建站手记</h1>
+        <p>从空仓库开始，守着这座小小站点的人写下的几段记录。</p>
+      </header>
+
+      <div class="records__list" data-record-list></div>
+
+      <form class="records__final" data-final-form>
+        <label class="records__final-label" for="final-input">最终口令</label>
+        <div class="records__final-row">
+          <span class="records__final-prompt" aria-hidden="true">&gt;&gt;&gt;</span>
+          <input
+            id="final-input"
+            class="records__final-input"
+            data-final-input
+            type="text"
+            placeholder="输入口令"
+            autocomplete="off"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+          />
+          <button class="records__final-button" type="submit">继续</button>
+        </div>
+        <p class="records__final-message" data-final-message role="status"></p>
+      </form>
+    </div>
+
+    <section class="stage" data-stage hidden aria-label="播放">
+      <div class="stage__viewport" data-stage-viewport>
+        <div class="stage__track" data-stage-track></div>
+      </div>
+      <div class="stage__credits" data-stage-credits hidden></div>
+    </section>
+  </main>
+</QuietLayout>
+
+<script>
+  import "../scripts/records";
+</script>

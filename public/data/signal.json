@@ -1,0 +1,16 @@
+{
+  "v": 1,
+  "encoding": "binary-morse/v1",
+  "unitMs": 180,
+  "intraGapUnits": 1,
+  "letterGapUnits": 3,
+  "loopGapUnits": 7,
+  "groups": [
+    "011",
+    "01",
+    "101",
+    "0",
+    "001",
+    "0110"
+  ]
+}

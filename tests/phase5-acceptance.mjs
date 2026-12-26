@@ -129,7 +129,7 @@ try {
 
 // Build-output checks: published-only index, no draft bytes, complete module coverage.
 const indexRecords = JSON.parse(await readFile(path.join(distDir, "search-index.json"), "utf8"));
-assert.equal(indexRecords.length, 14);
+assert.equal(indexRecords.length, 19);
 assert.deepEqual(
   Object.fromEntries(
     ["post", "project", "friend", "navigation"].map((type) => [
@@ -137,7 +137,7 @@ assert.deepEqual(
       indexRecords.filter((record) => record.type === type).length,
     ]),
   ),
-  { post: 3, project: 2, friend: 4, navigation: 5 },
+  { post: 8, project: 2, friend: 4, navigation: 5 },
 );
 assert.equal(indexRecords.some((record) => record.id === "post:draft-roadmap"), false);
 assert.equal(indexRecords.some((record) => record.title.includes("草稿")), false);
@@ -200,14 +200,14 @@ try {
   await page.waitForURL(pageUrl("posts/"));
   console.log("PASS  module registry drives header navigation to 文章");
 
-  // 2. Posts list: 3 published items, optional covers, no drafts.
+  // 2. Posts list: published items, optional covers, no drafts.
   assert.equal(await page.locator("h1").count(), 1);
   assert.match(await page.locator("h1").innerText(), /把过程写下来/);
-  assert.equal(await page.locator("[data-post-row]").count(), 3);
+  assert.equal(await page.locator("[data-post-row]").count(), 8);
   assert.equal(await page.locator(".post-row--with-cover").count(), 2);
   assert.equal(await page.getByText("DRAFT_ONLY_SENTINEL_7f3c").count(), 0);
   assert.equal(await page.getByText("草稿：下一步要做什么").count(), 0);
-  console.log("PASS  posts list shows 3 published posts, optional covers, and no draft");
+  console.log("PASS  posts list shows 8 published posts, optional covers, and no draft");
 
   // 3. Category and tag filters intersect, sync to the URL, and handle no results.
   const waitRows = (count) =>
@@ -221,7 +221,7 @@ try {
   await waitRows(1);
   assert.match(await page.locator("[data-post-row]:not([hidden]) .post-row__title").innerText(), /主题系统/);
   assert.equal(new URL(page.url()).searchParams.get("category"), "前端");
-  assert.match(await page.locator("[data-archive-status]").innerText(), /显示 1 \/ 3 篇文章/);
+  assert.match(await page.locator("[data-archive-status]").innerText(), /显示 1 \/ 8 篇文章/);
 
   await page.locator('[data-filter="tag"][data-value="可访问性"]').click();
   await waitRows(1);
@@ -239,7 +239,7 @@ try {
   assert.equal(await page.locator('[data-filter="tag"][data-value="搜索"]').getAttribute("aria-pressed"), "true");
 
   await page.locator("[data-archive-clear]").click();
-  await waitRows(3);
+  await waitRows(8);
   assert.equal(new URL(page.url()).searchParams.has("category"), false);
   assert.equal(new URL(page.url()).searchParams.has("tag"), false);
 
@@ -284,7 +284,7 @@ try {
 
   const newerHref = await page.locator(".post-pager--prev").getAttribute("href");
   const olderHref = await page.locator(".post-pager--next").getAttribute("href");
-  assert.equal(newerHref, "/onion-blog/posts/building-onion-blog/");
+  assert.equal(newerHref, "/onion-blog/posts/cxx-merge-sort/");
   assert.equal(olderHref, "/onion-blog/posts/markdown-reading-notes/");
 
   const copyButton = page.locator(".code-copy").first();
@@ -310,7 +310,7 @@ try {
   await page.evaluate(() => window.scrollTo(0, 0));
   console.log("PASS  article detail renders TOC/anchors/pager; copy, progress and scroll-spy work");
 
-  // 5. Another article: image lightbox, focus restore, oldest-post pager boundary.
+  // 5. Another article: image lightbox, focus restore, and next-post pager link.
   await page.goto(pageUrl("posts/markdown-reading-notes/"), { waitUntil: "networkidle" });
   await page.screenshot({
     path: path.join(screenshotsDir, "post-detail-dark.png"),
@@ -318,7 +318,7 @@ try {
     animations: "disabled",
   });
   assert.equal(await page.locator(".post-pager--prev").count(), 1);
-  assert.match(await page.locator(".post-pager--next").innerText(), /已经是最新一篇/);
+  assert.match(await page.locator(".post-pager--next").innerText(), /高精度模板/);
   const contentImage = page.locator(".prose img").first();
   await contentImage.scrollIntoViewIfNeeded();
   await page.waitForFunction(() => {

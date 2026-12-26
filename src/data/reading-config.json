@@ -1,0 +1,20 @@
+{
+  "threshold": 0.8,
+  "storageKey": "onion:reading:v1",
+  "requiredPosts": [
+    "building-onion-blog",
+    "markdown-reading-notes",
+    "theme-system-notes",
+    "cxx-merge-sort",
+    "cxx-bigint-template",
+    "cpp-stl-containers",
+    "huffman-tree-notes",
+    "python-getting-started"
+  ],
+  "pages": [
+    { "path": "/", "index": 0 },
+    { "path": "/posts/", "index": 1 },
+    { "path": "/projects/", "index": 2 },
+    { "path": "/about/", "index": 3 }
+  ]
+}

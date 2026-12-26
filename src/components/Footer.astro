@@ -107,6 +107,7 @@ const footerNavigation = getNavigation("footer");
 
     <div class="site-footer__bottom">
       <p>© {yearRange} {site.name}</p>
+      <p class="site-footer__field-hint" data-field-hint hidden>有些方块，挖下来还能拼回去。</p>
       <p class="site-footer__build">
         built with <a href="https://astro.build/" target="_blank" rel="noopener noreferrer">Astro</a>
         <span aria-hidden="true">·</span>
@@ -265,6 +266,17 @@ const footerNavigation = getNavigation("footer");
     font-family: var(--font-mono);
     font-size: 0.68rem;
     line-height: 1.7;
+  }
+
+  .site-footer__field-hint {
+    flex-basis: 100%;
+    order: 3;
+    margin: 0;
+    color: var(--muted);
+    font-family: var(--font-sans);
+    font-size: 0.85rem;
+    letter-spacing: 0.05em;
+    opacity: 0.82;
   }
 
   .site-footer__build a {

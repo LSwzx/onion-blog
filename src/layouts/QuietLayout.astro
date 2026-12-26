@@ -1,0 +1,31 @@
+---
+import { profile, site } from "../lib/config";
+import { withBase } from "../lib/paths";
+import "../styles/tokens.css";
+import "../styles/quiet-stage.css";
+
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+const documentTitle = `${title} · ${site.name}`;
+---
+
+<!doctype html>
+<html lang={site.language}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="author" content={profile.displayName} />
+    <meta name="theme-color" content="#000000" />
+    <link rel="icon" type="image/svg+xml" href={withBase("favicon.svg")} />
+    <title>{documentTitle}</title>
+    <slot name="head" />
+  </head>
+  <body class="quiet-body">
+    <slot />
+  </body>
+</html>

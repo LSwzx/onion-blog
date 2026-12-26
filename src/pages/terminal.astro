@@ -1,0 +1,47 @@
+---
+import QuietLayout from "../layouts/QuietLayout.astro";
+import { withBase } from "../lib/paths";
+---
+
+<QuietLayout title="终端">
+  <main
+    class="terminal"
+    data-terminal
+    data-record-url={withBase("data/record-a.json")}
+    data-signal-url={withBase("data/signal.json")}
+    data-records-url={withBase("records/")}
+    data-exit-url={withBase("/")}
+  >
+    <div class="terminal__screen">
+      <p class="terminal__device-error" data-device-error hidden>DEVICE ERROR: TRY ANOTHER DEVICE</p>
+      <p class="terminal__output" data-terminal-output hidden></p>
+      <div class="terminal__prompt">
+        <span class="terminal__chevron" aria-hidden="true">&gt;&gt;&gt;</span>
+        <span class="terminal__buffer" data-terminal-buffer></span>
+        <span class="terminal__cursor" aria-hidden="true"></span>
+      </div>
+    </div>
+
+    <div class="signal-lamp" data-signal-lamp hidden aria-hidden="true">
+      <span class="signal-lamp__core"></span>
+    </div>
+
+    <label class="sr-only" for="terminal-input">终端输入</label>
+    <input
+      id="terminal-input"
+      class="terminal__input"
+      data-terminal-input
+      type="text"
+      autocomplete="off"
+      autocapitalize="characters"
+      autocorrect="off"
+      spellcheck="false"
+      enterkeyhint="go"
+      aria-label="终端输入"
+    />
+  </main>
+</QuietLayout>
+
+<script>
+  import "../scripts/terminal";
+</script>
