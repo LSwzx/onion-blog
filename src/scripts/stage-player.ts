@@ -62,19 +62,16 @@ export function startStage(root: HTMLElement, bundle: StageBundle, homeUrl: stri
   let fadeTimer = 0;
   let lastTime = 0;
   let position = 0;
-  let textComplete = false;
 
   const leave = (): void => {
     if (phase === "leaving") return;
     phase = "leaving";
     window.cancelAnimationFrame(frameId);
     window.clearTimeout(holdTimer);
-    if (textComplete) {
-      try {
-        window.localStorage.removeItem(READING_STORAGE_KEY);
-      } catch {
-        // The page still returns home if storage is unavailable.
-      }
+    try {
+      window.localStorage.removeItem(READING_STORAGE_KEY);
+    } catch {
+      // The page still returns home if storage is unavailable.
     }
     root.classList.add("stage--leaving");
     fadeTimer = window.setTimeout(() => {
@@ -92,7 +89,6 @@ export function startStage(root: HTMLElement, bundle: StageBundle, homeUrl: stri
   const showCredits = (): void => {
     if (phase !== "reading") return;
     phase = "credits";
-    textComplete = true;
     window.cancelAnimationFrame(frameId);
     viewport.hidden = true;
     credits.hidden = false;
