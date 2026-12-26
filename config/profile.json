@@ -2,8 +2,14 @@
   "displayName": "Dr.Onion",
   "handle": "LSwzx",
   "avatar": "",
-  "bio": "这里将展示经你确认的个人简介；当前为占位内容。",
-  "direction": "技术方向待补充",
-  "skills": [],
-  "status": "资料待补充"
+  "bio": "个人开发者。第一个项目是五子棋小游戏，为了给代码找个地方放而认识了 GitHub，从此开始参与开源。比起界面，更喜欢琢磨机制。",
+  "direction": "开源贡献 · 机制设计与问题排查",
+  "skills": [
+    "机制分析",
+    "AI 审计",
+    "人工复核",
+    "数值规划",
+    "Vibecoding"
+  ],
+  "status": "在做开源项目"
 }

@@ -1,32 +1,32 @@
 {
-  "eyebrow": "DEVELOPER NOTES / 个人站点",
-  "title": "把想法写成",
-  "titleAccent": "可以回看的东西。",
-  "description": "用来整理技术实践、项目记录与思考。站点仍在搭建，敬请期待...",
+  "eyebrow": "Dr.Onion / 个人开发者",
+  "title": "你好，我是",
+  "titleAccent": "Dr.Onion",
+  "description": "平时做点开源项目。这个博客用来放项目和笔记，内容还在慢慢补。",
   "primaryAction": {
     "label": "了解本站",
     "href": "/about/"
   },
   "secondaryAction": {
-    "label": "个人GitHub主页",
+    "label": "我的 GitHub",
     "href": "https://github.com/LSwzx",
     "external": true
   },
   "principles": [
     {
       "index": "01",
-      "title": "静态优先",
-      "description": "页面在构建时生成，访客侧尽量少脚本。内容稳定，加载也应该稳定。"
+      "title": "就是个静态网站",
+      "description": "页面提前生成好，放在 GitHub Pages 上，打开就能看。"
     },
     {
       "index": "02",
-      "title": "内容可追溯",
-      "description": "文章、配置和图片以 Git 为源；每次发布都有明确的提交记录。"
+      "title": "东西都在仓库里",
+      "description": "文章、配置、图片全在 GitHub 上。后台改完会开一个 PR，我点了合并才会上线。"
     },
     {
       "index": "03",
-      "title": "克制，可关闭",
-      "description": "深色打底、薄荷绿点睛。装饰动效可以关掉，也尊重系统的减少动态偏好。"
+      "title": "深色配薄荷绿",
+      "description": "也可以切成浅色。嫌动效晃眼的话，能关掉。"
     }
   ]
 }
