@@ -1,4 +1,5 @@
 import type { StageBundle } from "../lib/vault";
+import { READING_STORAGE_KEY } from "../lib/reading-state";
 
 // The intended pace is 0.5 logical units per tick (20 ticks/s).
 // At the default 3x scale that is 30 CSS pixels per second here.
@@ -61,12 +62,20 @@ export function startStage(root: HTMLElement, bundle: StageBundle, homeUrl: stri
   let fadeTimer = 0;
   let lastTime = 0;
   let position = 0;
+  let textComplete = false;
 
   const leave = (): void => {
     if (phase === "leaving") return;
     phase = "leaving";
     window.cancelAnimationFrame(frameId);
     window.clearTimeout(holdTimer);
+    if (textComplete) {
+      try {
+        window.localStorage.removeItem(READING_STORAGE_KEY);
+      } catch {
+        // The page still returns home if storage is unavailable.
+      }
+    }
     root.classList.add("stage--leaving");
     fadeTimer = window.setTimeout(() => {
       window.location.replace(homeUrl);
@@ -83,6 +92,7 @@ export function startStage(root: HTMLElement, bundle: StageBundle, homeUrl: stri
   const showCredits = (): void => {
     if (phase !== "reading") return;
     phase = "credits";
+    textComplete = true;
     window.cancelAnimationFrame(frameId);
     viewport.hidden = true;
     credits.hidden = false;
