@@ -2,6 +2,7 @@
   "name": "onion-blog",
   "version": "0.3.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "description": "个人技术博客与开发者作品集网站",
   "packageManager": "pnpm@11.24.0",

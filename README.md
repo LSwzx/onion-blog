@@ -2,6 +2,8 @@
 
 个人技术博客与开发者作品集。公开站使用 Astro 静态生成并部署到 GitHub Pages；管理后台由 Cloudflare Worker 提供，内容、配置、图片与审计都以 GitHub 仓库为事实源。
 
+本项目采用 [MIT + No Capture License（MITNC-1.1）](LICENSE)（`LicenseRef-MITNC-1.1`）。
+
 **在线地址**
 
 - 博客：<https://lswzx.github.io/onion-blog/>
@@ -145,6 +147,12 @@ pnpm --dir backend exec wrangler deploy
 - Giscus 是唯一按需加载的评论第三方；搜索和主题切换均在浏览器本地完成。项目没有接入访问统计或广告。
 - Workers Free 的 CPU/内存/子请求预算未做完整线上极限测试；真实线上的文章/项目/图片合并上线、Pages 构建失败回退等场景仍属于后续验证项。
 - 全部功能使用免费方案；若未来需要付费资源，应先取得明确批准。
+
+## License
+
+本项目采用 [MIT + No Capture License (MITNC-1.1)](LICENSE)（SPDX：`LicenseRef-MITNC-1.1`），版权归 `LSwzx` 所有。它提供 MIT 式的使用、复制、修改、分发、再许可和销售权利，但对符合其定义的 **Excluded Party** 保留权利；`NC` 指 **No Capture**，不是 NonCommercial（非商业）。
+
+这是 **source-available** 许可，不是 OSI Open Source；GitHub 可能将其识别为 `Other`。完整条款以仓库根目录的 [`LICENSE`](LICENSE) 为准。许可原文与采用说明来自 [the-shop/mitnc](https://github.com/the-shop/mitnc)（v1.1）。
 
 ## 文档
 
