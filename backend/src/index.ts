@@ -24,7 +24,11 @@ import {
   stateHash,
   verifyCsrf,
 } from "./auth";
-import { commitPreparedChanges, findRecoverableOperation } from "./commits";
+import {
+  commitPreparedChanges,
+  findRecoverableOperation,
+  prepareOperationOnCurrentHead,
+} from "./commits";
 import { Env, OAUTH_COOKIE, SESSION_COOKIE } from "./env";
 import { GitHubClient, GitHubError, stripOperationTrailer } from "./github";
 import {
@@ -38,7 +42,7 @@ import {
   sha256Hex,
 } from "./http";
 import { validateAndPrepareImage, imageUploadPath } from "./images";
-import { parseOperationRequest, prepareOperation } from "./operations";
+import { parseOperationRequest } from "./operations";
 import { RepositoryDataError } from "./repository";
 import {
   PENDING_BRANCH,
@@ -648,7 +652,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
       throw new HttpError(400, "IDEMPOTENCY_KEY_REQUIRED", "Idempotency-Key 不是有效的 UUID");
     }
     const snapshot = await loadWorkspaceSnapshot(auth.github);
-    const prepared = prepareOperation(operation, snapshot, auth.userId, key);
+    const prepared = await prepareOperationOnCurrentHead(auth.github, operation, snapshot, auth.userId, key);
     const preview: OperationPreview = {
       commitMessage: prepared.message,
       summary: prepared.summary,
@@ -831,7 +835,7 @@ async function handleOperation(
     }
 
     const snapshot = await loadWorkspaceSnapshot(auth.github);
-    const prepared = prepareOperation(operation, snapshot, auth.userId, key);
+    const prepared = await prepareOperationOnCurrentHead(auth.github, operation, snapshot, auth.userId, key);
     preparedAudit = {
       action: prepared.auditAction,
       objectType: prepared.objectType,
@@ -1008,17 +1012,31 @@ async function handleUpload(
       ? { branch: review.branch, createBranch: false }
       : { branch: PENDING_BRANCH, createBranch: true };
     const latestHead = review?.head ?? (await auth.github.getBranchHead());
+    let effectiveBaseHead = upload.baseHead;
     if (latestHead !== upload.baseHead) {
-      throw new HttpError(409, "CONFLICT", "工作区已更新，请重新加载后再上传图片。", {
-        retryable: false,
-        details: [`remoteHead=${latestHead}`, `baseHead=${upload.baseHead}`],
-      });
+      let canAdvance = false;
+      try {
+        canAdvance =
+          (await auth.github.isAncestor(upload.baseHead, latestHead)) &&
+          (await auth.github.pathsUnchangedBetween(upload.baseHead, latestHead, [
+            destination.repositoryPath,
+          ]));
+      } catch {
+        canAdvance = false;
+      }
+      if (!canAdvance) {
+        throw new HttpError(409, "CONFLICT", "工作区已更新，请重新加载后再上传图片。", {
+          retryable: false,
+          details: [`remoteHead=${latestHead}`, `baseHead=${upload.baseHead}`],
+        });
+      }
+      effectiveBaseHead = latestHead;
     }
 
     const message = `asset: upload ${JSON.stringify(upload.fileName.replace(/\s+/g, " ").trim())}`;
     const commitSha = await commitPreparedChanges(
       auth.github,
-      upload.baseHead,
+      effectiveBaseHead,
       [{ path: destination.repositoryPath, content: image.bytes }],
       message,
       key,

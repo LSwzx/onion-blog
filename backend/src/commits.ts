@@ -1,8 +1,61 @@
-import type { PreparedChange } from "./operations";
+import type { AdminSnapshot, OperationRequest } from "../../shared/admin-contract";
+import type { PreparedChange, PreparedOperation } from "./operations";
 import { GitHubError, GitHubClient, appendOperationTrailer, messageHasOperation } from "./github";
 import { HttpError, bytesToBase64 } from "./http";
-import { assertAllowedRepoPath } from "./operations";
+import { assertAllowedRepoPath, prepareOperation } from "./operations";
 import { PENDING_BRANCH } from "./review";
+
+/**
+ * Prepares an operation against the current workspace head. When the editor's
+ * baseline is older (for example, right after its admin-pending PR was merged),
+ * a stale baseline can be advanced without user action only when the old head
+ * is an ancestor of the current workspace head and none of the paths touched
+ * by this operation changed in between. Otherwise callers still get the
+ * normal 409 conflict and keep the local edits in the browser.
+ */
+export async function prepareOperationOnCurrentHead(
+  github: GitHubClient,
+  operation: OperationRequest,
+  snapshot: AdminSnapshot,
+  actorId: number,
+  operationId: string,
+): Promise<PreparedOperation> {
+  if (operation.baseHead === snapshot.head) {
+    return prepareOperation(operation, snapshot, actorId, operationId);
+  }
+
+  let canAdvanceBaseline = false;
+  try {
+    canAdvanceBaseline = await github.isAncestor(operation.baseHead, snapshot.head);
+  } catch {
+    // If GitHub cannot answer the history question (rate limit/network), fall
+    // through to the normal conflict path instead of risking an overwrite.
+  }
+  if (!canAdvanceBaseline) {
+    return prepareOperation(operation, snapshot, actorId, operationId);
+  }
+
+  const rebased = { ...operation, baseHead: snapshot.head } as OperationRequest;
+  const prepared = prepareOperation(rebased, snapshot, actorId, operationId);
+  if (
+    !(await github.pathsUnchangedBetween(
+      operation.baseHead,
+      snapshot.head,
+      prepared.changes.map((change) => change.path),
+    ))
+  ) {
+    throw new HttpError(
+      409,
+      "CONFLICT",
+      "工作区已有新提交，且本次要修改的文件在旧基线之后发生过变化。请重新加载最新内容后再保存；你的本地编辑仍保留在编辑器中。",
+      {
+        retryable: false,
+        details: [`remoteHead=${snapshot.head}`, `baseHead=${operation.baseHead}`],
+      },
+    );
+  }
+  return prepared;
+}
 
 /**
  * One atomic Git Data API commit: blobs -> tree -> commit -> non-forced ref

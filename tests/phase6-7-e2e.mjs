@@ -290,6 +290,8 @@ async function main() {
     pass("draft save creates one Git commit with a normalized Markdown file, trailer and cleared autosave");
 
     assert.equal(mock.fileText(`content/posts/${postSlug}.md`, "main"), null, "draft must not touch main before review");
+    const staleBaseHead = mock.getBranchHead("admin-pending");
+    assert.ok(staleBaseHead, "review branch should have a head before merge");
     const draftReview = mock.listPullRequests().find((pullRequest) => pullRequest.state === "open");
     assert.ok(draftReview, "console save must open a review pull request");
     assert.equal(draftReview.head.ref, "admin-pending");
@@ -303,6 +305,30 @@ async function main() {
     // The mock simulates the owner clicking “Merge pull request” in GitHub.
     const draftMerge = mock.mergeOpenPullRequest();
     assert.match(mock.fileText(`content/posts/${postSlug}.md`, "main") ?? "", /后台验收：安全发布/);
+    const staleAfterMerge = await page.evaluate(
+      async ({ csrf, baseHead }) => {
+        const response = await fetch("/api/validate", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-csrf-token": csrf,
+            "idempotency-key": crypto.randomUUID(),
+          },
+          body: JSON.stringify({
+            kind: "config.save",
+            name: "theme",
+            data: { defaultMode: "dark", decorativeEffects: false },
+            baseHead,
+          }),
+        });
+        return { status: response.status, body: await response.json() };
+      },
+      { csrf: me.data.csrfToken, baseHead: staleBaseHead },
+    );
+    assert.equal(staleAfterMerge.status, 200);
+    assert.match(staleAfterMerge.body.data.commitMessage, /config: update theme settings/);
+    pass("a stale editor baseline whose PR was just merged rebases safely when its touched paths are unchanged");
+
     await page.reload();
     await page.waitForLoadState("networkidle");
     await page.getByRole("button", { name: "发布文章" }).waitFor({ timeout: 15_000 });

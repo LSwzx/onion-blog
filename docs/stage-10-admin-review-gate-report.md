@@ -2,7 +2,8 @@
 
 - 日期：2026-12-25
 - 背景：所有者要求“控制端保存后不直接改动线上，必须在 GitHub 仓库里手动确认合并”。阶段九及之前的后台写入是 `force:false` 的快进提交直接更新 `main`；本阶段改为 **待审核分支 + Pull Request，人工合并后才上线**。
-- 状态：已实现并部署；真实线上已创建并验证一个测试 PR（随后关闭并删除测试分支，未合并）。
+- 实现与部署：完成。真实线上已创建并验证测试 PR #2（随后关闭并删除测试分支，未合并）；2026-12-26 所有者已真实合并内容 PR #3（`admin-pending`），并再次合并了 `system-audit` PR #4。
+- 后续修复（2026-12-26）：合并 PR #3 后，编辑器还能保留合并前的本地修改；旧基线被服务端拒绝并显示 `CONFLICT`。已加入“已合并 PR 的安全基线接续”，详见第 8 节。
 
 ## 1. 已验证的远程状态
 
@@ -12,6 +13,7 @@
 - `73ab93f`：`config: update homepage settings`；
 - `674840d`：另一条 `config: update homepage settings`；
 - `fbf2708`：所有者手动合并的 PR #1（`system-audit` 分支）。
+- 2026-12-26：所有者用 `admin-pending` 合并了 PR #3（`79a92e2` profile、`fb4c282` homepage、`7577637` homepage），`main` 变为 `34cd26a`；同时合并了 PR #4（`system-audit`）。
 
 因此所有者在控制端做的配置更改确已进入 `main`。另外，PR #1 把当时的 `audit/2026/12/2026-12-25.jsonl` 快照也合并进了 `main`；管理后台后续审计写入仍只追加到独立的 `system-audit` 分支，不直接改 `main`。不要把 `system-audit` 当作内容审核 PR 再合并。
 
@@ -46,7 +48,7 @@ Worker **没有任何更新 `main` 的代码路径**；`force:false` 的 fast-fo
 - `admin/src/App.tsx`：有 PR 的提交不再显示部署状态横幅；根据 snapshot 显示待审核横幅。
 - `admin/src/views/*`、`admin/src/types.ts`、`admin/src/styles.css`：确认与提示文案改为“保存到待审核 PR，人工合并后生效”；PostEditor/Collections 在无未保存修改时同步刷新后的基线。
 - `tests/helpers/mock-github.mjs`：增加 PR 列表/创建、删除分支 ref、模拟所有者合并、`workspaceBranch()`；`fileText/fileAt` 默认读工作区。
-- `tests/phase6-7-e2e.mjs`：断言保存后 `main` 不变、审核 PR 存在、Banner 和链接正确；模拟人工合并后 `main` 前进、待审核状态清除、审核分支删除；继续覆盖上传/发布/项目/回收站/友链/导航/配置/审计/幂等/窄屏/退出。现为 **30 个检查点**。
+- `tests/phase6-7-e2e.mjs`：断言保存后 `main` 不变、审核 PR 存在、Banner 和链接正确；模拟人工合并后 `main` 前进、待审核状态清除、审核分支删除；另验证合并后旧编辑器基线在“旧 head 是当前 head 祖先且改动路径未变”时自动接续；继续覆盖上传/发布/项目/回收站/友链/导航/配置/审计/幂等/窄屏/退出。现为 **31 个检查点**。
 
 ## 4. GitHub App 权限
 
@@ -67,7 +69,7 @@ Worker **没有任何更新 `main` 的代码路径**；`force:false` 的 fast-fo
 | --- | --- |
 | `pnpm check:backend` / `pnpm check:admin` | 通过 |
 | `pnpm test:backend` | 12/12 通过 |
-| `pnpm test:phase6-7`（自动构建 admin + mock GitHub/OAuth + wrangler local + Chrome） | **30/30 通过，0 个意外 console error** |
+| `pnpm test:phase6-7`（自动构建 admin + mock GitHub/OAuth + wrangler local + Chrome） | **31/31 通过，0 个意外 console error** |
 | E2E 中审核闸门路径 | 草稿/发布保存后 `main` 未变，`admin-pending` 有提交、PR 打开、Banner 正确；模拟合并后 `main` 前进、待审核状态消失、审核分支删除 |
 | `pnpm check` | 0 errors / 0 warnings / 0 hints（77 个 Astro 文件） |
 | `pnpm test` | 29/29 通过 |
@@ -93,15 +95,44 @@ Worker **没有任何更新 `main` 的代码路径**；`force:false` 的 fast-fo
 ## 6. 行为边界与未验证项
 
 - 同一时间只有一个 `admin-pending` 审核批次；后续保存会追加到同一 PR，不按操作创建多个 PR。
-- 待审核 PR 合并前，管理员继续在控制台编辑看到的是审核分支内容；合并后需要刷新页面回到 `main` 的新基线。若不刷新就保存，服务端会以冲突拒绝，不会覆盖。
+- 待审核 PR 合并前，管理员继续在控制台编辑看到的是审核分支内容；合并后通常需要刷新页面回到 `main` 的新基线。若合并后仍保留旧编辑器继续保存，服务端会在满足“旧 head 是当前 head 祖先且本次改动路径不变”时自动接续基线；否则以冲突拒绝，不会覆盖。
 - PR 的关闭（未合并）分支会继续被视为待审核，但可能没有 open PR 链接；此时 UI 会给出比较链接让所有者处理。没有“丢弃待审核批次”按钮。
 - PR 标题固定为“后台修改待审核（Onion Blog）”，不会随着后续提交改标题；提交列表与 diff 在 GitHub PR 中可见。
 - 没有强制分支保护规则；Worker 自身的写入已不再更新 `main`，但有人手动 push `main` 不受此功能阻止。
 - `BuildStatusBanner` 仍保留用于非审核提交，但控制台新保存的提交不再触发它；合并后的 Pages 构建状态通过 GitHub PR/Actions 查看，后台刷新只回到 main，不自动追踪 merge commit 的 workflow。
-- PR 合并与真实 GitHub API 的清理分支路径在真实线上仅验证到“创建 PR”，未真实合并；本地 E2E用 mock 合并验证了行为。
+- PR #3 已真实合并，远程 `admin-pending` 分支现不存在；无法仅从此状态区分是合并时删除还是 Worker 自动清理，自动清理仍由本地 E2E 模拟合并覆盖。
 - 其余阶段九验证缺口仍存在：真实线上文章/项目/图片上传、Pages 失败回退、Workers Free 资源极限、Giscus 登录后发表评论等。
 
 ## 7. 备份与回退
 
 - 这是仓库内的代码改动；所有者如要回到旧的直写 `main` 模式，可 `git revert` 本阶段提交。不要删除 `system-audit` 历史。
 - 真实测试分支已清理；线上 `main` 的内容没有被本阶段测试修改。
+
+## 8. 合并 PR 后的编辑器旧基线修复（2026-12-26）
+
+所有者合并 PR #3 后继续在后台编辑，保存时遇到：
+
+```text
+main 已有新的提交。请重新加载最新内容后再保存；你的本地编辑仍保留在编辑器中。
+remoteHead=34cd26a34d66db6bcf7364bfb66eafb1733d420f
+baseHead=757763704db20be502be80879f207c6c908a310d
+```
+
+原因：`7577637` 是刚被合并的 `admin-pending` 最后一个提交；`34cd26a` 是 `main` 上由 PR #3 产生的 merge commit（父提交包含 `7577637`）。编辑器仍拿着旧 `baseHead=7577637`，而服务端按最新 `main` 的 `34cd26a` 校验，旧 `assertBase` 直接拒绝。`7577637` 是 `34cd26a` 的祖先，且两者之间的 `config/`、`content/`、`public/` 完全一致；这次冲突是合并自己产生的 head 变化，不是内容分歧。
+
+修复（后端）：
+
+- 新增 `prepareOperationOnCurrentHead`（`backend/src/commits.ts`），在 `/api/validate` 与 `/api/operations` 使用：
+  1. `baseHead === snapshot.head` 时走原路径；
+  2. 否则调用 GitHub compare API 判断 `baseHead` 是否是当前工作区 head 的祖先；
+  3. 是祖先时，以最新 snapshot 重新准备操作，并比较本次 `changes` 涉及的所有路径在 base/head 两端的 blob（`pathsUnchangedBetween`）都完全一致；
+  4. 只有“祖先 + 改动路径无漂移”同时满足才允许在最新基线上继续保存；否则仍返回 409 并保留编辑器本地修改。
+- 上传同样处理：旧 base 是当前 head 祖先且目标 `public/uploads/...` 路径未变化时接续最新 head；否则 409。
+- `assertBase` 的冲突文案改为“工作区已有新的提交”，不再误说成 `main`；错误详情仍带 `remoteHead`/`baseHead` 便于定位。
+- 没有禁用冲突保护：若旧基线不是祖先（真正的并发分叉）或本次要改的文件在中间被改过，仍会拒绝，不会覆盖。
+
+验证：
+
+- 本地 mock GitHub E2E 新增检查：草稿保存后模拟所有者合并 PR，旧编辑器仍用旧 `baseHead` 调 `/api/validate`，验证成功接续并返回预览；`pnpm test:phase6-7` **31/31 通过**。
+- 真实 GitHub 上核对 `compare/7577637...34cd26a` 返回 `status=ahead`、`ahead_by=6`、`behind_by=0`、`merge_base_commit=7577637...`；`git diff 7577637 34cd26a -- config content public` 为空。因此这次具体基线的安全条件成立。
+- 修复已部署到 Worker（版本 `49cbd217-75f6-4055-abf5-573cbe4f2494`，`/api/health` 为 `oauthConfigured:true`）。所有者可以保留当前编辑器内容，重新点击“校验并保存”提交；若已刷新页面，则恢复本地草稿后再提交。服务端会创建/更新新的 `admin-pending` PR，仍需所有者在 GitHub 手动合并。

@@ -336,6 +336,58 @@ export class GitHubClient {
     return response.data.map((commit) => ({ sha: commit.sha, message: commit.commit.message }));
   }
 
+  /**
+   * Uses GitHub's compare API to tell whether `ancestorSha` is already part of
+   * `descendantSha`'s history. The API is only called for stale saves, not on
+   * the normal editor load path.
+   */
+  async isAncestor(ancestorSha: string, descendantSha: string): Promise<boolean> {
+    if (ancestorSha === descendantSha) {
+      return true;
+    }
+    try {
+      const response = await this.request<{ status: string }>(
+        "GET",
+        this.repoPath(`/compare/${encodeURIComponent(ancestorSha)}...${encodeURIComponent(descendantSha)}`),
+      );
+      return response.data.status === "ahead" || response.data.status === "identical";
+    } catch (error) {
+      if (error instanceof GitHubError && error.status === 404) {
+        return false;
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * True when every path has the same blob (or is absent) at both commits.
+   * Used to allow a stale editor baseline after its pending PR was merged:
+   * moving a change from the old merged head onto main is safe only when the
+   * files involved have not changed on main since that baseline.
+   */
+  async pathsUnchangedBetween(ancestorSha: string, descendantSha: string, paths: string[]): Promise<boolean> {
+    if (ancestorSha === descendantSha || paths.length === 0) {
+      return true;
+    }
+    const [ancestorCommit, descendantCommit] = await Promise.all([
+      this.getCommit(ancestorSha),
+      this.getCommit(descendantSha),
+    ]);
+    const [ancestorTree, descendantTree] = await Promise.all([
+      this.getTree(ancestorCommit.tree.sha),
+      this.getTree(descendantCommit.tree.sha),
+    ]);
+    if (ancestorTree.truncated || descendantTree.truncated) {
+      return false;
+    }
+    const ancestorEntries = new Map(ancestorTree.tree.map((entry) => [entry.path, entry.sha]));
+    const descendantEntries = new Map(descendantTree.tree.map((entry) => [entry.path, entry.sha]));
+    return paths.every(
+      (filePath) =>
+        (ancestorEntries.get(filePath) ?? null) === (descendantEntries.get(filePath) ?? null),
+    );
+  }
+
   async getWorkflowRunsForHead(sha: string): Promise<
     Array<{
       id: number;

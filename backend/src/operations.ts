@@ -117,7 +117,7 @@ function assertBase(snapshot: AdminSnapshot, baseHead: string): void {
     throw new HttpError(
       409,
       "CONFLICT",
-      "main 已有新的提交。请重新加载最新内容后再保存；你的本地编辑仍保留在编辑器中。",
+      "工作区已有新的提交。请重新加载最新内容后再保存；你的本地编辑仍保留在编辑器中。",
       { retryable: false, details: [`remoteHead=${snapshot.head}`, `baseHead=${baseHead}`] },
     );
   }

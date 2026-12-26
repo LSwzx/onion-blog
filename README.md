@@ -108,7 +108,7 @@ pnpm --dir backend dev    # 本地 Worker，默认 http://127.0.0.1:8787
 | --- | --- |
 | `pnpm test` | 根目录单测：配置/内容 Schema、搜索、SEO、主题、文本处理，共 29 项 |
 | `pnpm test:backend` | Worker 图片校验/SVG 清理与操作逻辑，共 12 项 |
-| `pnpm test:phase6-7` | 自包含浏览器端到端验收：启动 mock GitHub/OAuth、Wrangler local 和 Chrome；共 30 项，覆盖审核分支、PR、模拟合并与清理 |
+| `pnpm test:phase6-7` | 自包含浏览器端到端验收：启动 mock GitHub/OAuth、Wrangler local 和 Chrome；共 31 项，覆盖审核分支、PR、模拟合并、合并后安全接续旧基线 |
 | `pnpm test:phase8` | 自包含构建/浏览器验收：RSS、Sitemap、SEO、隐私说明与 Giscus 懒加载，共 21 项 |
 | `pnpm test:e2e`、`pnpm test:phase5` | 阶段四/五浏览器验收；需要先在另一个终端运行 `pnpm preview --port 4321` |
 
@@ -141,6 +141,7 @@ pnpm --dir backend exec wrangler deploy
 - 仓库是公开的：草稿、回收站、审计事件和 Git 历史都可能被读取；不要把密钥或敏感内容写入仓库或后台。
 - 审计写入失败不会阻断内容保存，事件会在下一次成功登录/操作时重试；旧内容可能仍留在 Git 历史中，永久删除不等于抹除历史。
 - 后台写入改为 `admin-pending` PR 后，管理员需在 GitHub 手动合并；本仓库没有强制分支保护规则，有权限的人仍可手动改 `main`。
+- 合并审核 PR 后如果编辑器里还有本地修改，服务端会在旧基线是当前工作区祖先、且本次改动路径在两端完全一致时安全接续到最新工作区；否则仍返回冲突并保留本地编辑供你处理。
 - Giscus 是唯一按需加载的评论第三方；搜索和主题切换均在浏览器本地完成。项目没有接入访问统计或广告。
 - Workers Free 的 CPU/内存/子请求预算未做完整线上极限测试；真实线上的文章/项目/图片合并上线、Pages 构建失败回退等场景仍属于后续验证项。
 - 全部功能使用免费方案；若未来需要付费资源，应先取得明确批准。

@@ -81,16 +81,31 @@ export async function createMockGitHub({ repoRoot, user = { id: 1001, login: "on
     return run;
   }
 
-  function createCommit(treeSha, parentSha, message) {
-    const sha = sha1(`commit:${treeSha}:${parentSha ?? ""}:${message}:${commitCounter}`);
+  function createCommit(treeSha, parentSha, message, secondParentSha = null) {
+    const sha = sha1(`commit:${treeSha}:${parentSha ?? ""}:${secondParentSha ?? ""}:${message}:${commitCounter}`);
     commitCounter += 1;
     commits.set(sha, {
       sha,
       tree: { sha: treeSha },
       message,
-      parents: parentSha ? [{ sha: parentSha }] : [],
+      parents: [parentSha, secondParentSha].filter(Boolean).map((sha) => ({ sha })),
     });
     return sha;
+  }
+
+  function isAncestorCommit(ancestorSha, descendantSha) {
+    const pending = [descendantSha];
+    const seen = new Set();
+    while (pending.length > 0) {
+      const current = pending.pop();
+      if (!current || seen.has(current)) continue;
+      if (current === ancestorSha) return true;
+      seen.add(current);
+      for (const parent of commits.get(current)?.parents ?? []) {
+        pending.push(parent.sha);
+      }
+    }
+    return false;
   }
 
   function pullRequestJson(pullRequest) {
@@ -126,6 +141,7 @@ export async function createMockGitHub({ repoRoot, user = { id: 1001, login: "on
       treeSha,
       mainSha,
       `Merge pull request #${pullRequest.number} from ${pullRequest.headRef}\n\n${pullRequest.title}`,
+      headSha,
     );
     branches.set("main", mergeCommitSha);
     pullRequest.state = "closed";
@@ -379,6 +395,26 @@ export async function createMockGitHub({ repoRoot, user = { id: 1001, login: "on
           return true;
         });
         json(response, 200, matches.map(pullRequestJson));
+        return;
+      }
+
+      const compareMatch = /^\/compare\/([^/]+)\.\.\.([^/]+)$/.exec(suffix);
+      if (compareMatch) {
+        const baseSha = decodeURIComponent(compareMatch[1]);
+        const headSha = decodeURIComponent(compareMatch[2]);
+        if (!commits.has(baseSha) || !commits.has(headSha)) {
+          json(response, 404, { message: "Not Found" });
+          return;
+        }
+        const status =
+          baseSha === headSha
+            ? "identical"
+            : isAncestorCommit(baseSha, headSha)
+              ? "ahead"
+              : isAncestorCommit(headSha, baseSha)
+                ? "behind"
+                : "diverged";
+        json(response, 200, { status, merge_base_commit: { sha: baseSha } });
         return;
       }
 
