@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { unified } from "@astrojs/markdown-remark";
 import { defineConfig } from "astro/config";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
+import rehypeKatex from "rehype-katex";
 import rehypeSlug from "rehype-slug";
+import remarkMath from "remark-math";
 
 const site = JSON.parse(
   readFileSync(new URL("./config/site.json", import.meta.url), "utf8"),
@@ -74,9 +76,10 @@ export default defineConfig({
       },
     },
     processor: unified({
-      remarkPlugins: [remarkStripRawHtml],
+      remarkPlugins: [remarkMath, remarkStripRawHtml],
       rehypePlugins: [
         rehypeSlug,
+        [rehypeKatex, { throwOnError: false, strict: "ignore" }],
         [
           rehypeAutolinkHeadings,
           {

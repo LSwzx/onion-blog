@@ -7,6 +7,7 @@ import { withBase } from "../../../lib/paths";
 import { blogPostingJsonLd, breadcrumbJsonLd, isoDateTime } from "../../../lib/seo";
 import { estimateReadingMinutes, formatChineseDate } from "../../../lib/text";
 import { getAdjacentPosts } from "../data";
+import "katex/dist/katex.min.css";
 
 const { slug } = Astro.props as { slug: string };
 const entry = await getEntry("posts", slug);

@@ -9,7 +9,7 @@
   margin-top: 1.15em;
 }
 
-.prose :where(h2, h3, h4) {
+.prose :where(h2, h3, h4, h5, h6) {
   scroll-margin-top: 6rem;
   font-family: var(--font-display);
   color: var(--text);
@@ -28,7 +28,7 @@
 
 .prose h3 {
   margin-top: 2em;
-  font-size: clamp(1.14rem, 1.8vw, 1.32rem);
+  font-size: clamp(1.24rem, 1.8vw, 1.42rem);
   font-weight: 650;
   letter-spacing: -0.02em;
   line-height: 1.4;
@@ -36,9 +36,25 @@
 
 .prose h4 {
   margin-top: 1.7em;
-  font-size: 1.05rem;
+  font-size: 1.22rem;
   font-weight: 650;
+  letter-spacing: -0.015em;
   line-height: 1.4;
+}
+
+.prose h5 {
+  margin-top: 1.5em;
+  font-size: 1.16rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.45;
+}
+
+.prose h6 {
+  margin-top: 1.35em;
+  font-size: 1.1rem;
+  font-weight: 650;
+  line-height: 1.5;
 }
 
 .prose p,
@@ -147,7 +163,7 @@
     color 150ms ease;
 }
 
-.prose :where(h2, h3, h4):hover .heading-anchor,
+.prose :where(h2, h3, h4, h5, h6):hover .heading-anchor,
 .prose .heading-anchor:focus-visible {
   opacity: 0.9;
 }
@@ -257,6 +273,18 @@
   font-style: var(--shiki-light-font-style) !important;
   font-weight: var(--shiki-light-font-weight) !important;
   text-decoration: var(--shiki-light-text-decoration) !important;
+}
+
+.prose .katex {
+  color: var(--text);
+  font-size: 1.06em;
+}
+
+.prose .katex-display {
+  margin: 1.35em 0;
+  padding: 0.25em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 :root[data-theme="dark"] .prose .astro-code,
